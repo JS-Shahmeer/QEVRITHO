@@ -1,0 +1,192 @@
+import { z } from 'zod';
+import {
+  AgentRole,
+  AiProvider,
+  Effort,
+  ProviderDataPolicy,
+  ProviderHealth,
+  ProviderKind,
+} from './ai.js';
+import { Id, RiskClass, Timestamp } from './common.js';
+import { Finding, FindingStatus } from './finding.js';
+import {
+  Environment,
+  Project,
+  ProjectCreateInput,
+  ScopeAttestationInput,
+  TargetScope,
+} from './project.js';
+import { RunControlAction, RunStartInput, RunState, TestRun } from './run.js';
+
+/**
+ * IPC / RPC channel map (SYSTEM_ARCHITECTURE §5).
+ *
+ * The renderer can only call channels listed here. Main validates the sender, the channel name and the
+ * request payload; the response is validated before it reaches the renderer. The same map is used for
+ * main ↔ core RPC.
+ */
+
+const Empty = z.object({}).strict();
+
+export const ApprovalKind = z.enum(['plan', 'action', 'scan', 'fix']);
+export const ApprovalStatus = z.enum(['pending', 'approved', 'rejected', 'expired']);
+
+export const Approval = z.object({
+  id: Id,
+  runId: Id,
+  kind: ApprovalKind,
+  risk: RiskClass,
+  summary: z.string().max(500),
+  status: ApprovalStatus,
+  createdAt: Timestamp,
+  decidedAt: Timestamp.optional(),
+});
+export type Approval = z.infer<typeof Approval>;
+
+export const ApprovalDecision = z.object({
+  approvalId: Id,
+  decision: z.enum(['approve', 'reject']),
+  note: z.string().max(1000).optional(),
+});
+export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
+
+/** Secrets are write-only from the UI: they can be set, replaced or revoked, never read back. */
+export const SecretSetInput = z.object({
+  name: z.string().regex(/^[a-zA-Z][\w.-]{0,63}$/),
+  scope: z.enum(['global', 'project', 'environment']),
+  scopeId: Id.optional(),
+  kind: z.enum(['ai_api_key', 'target_username', 'target_password', 'token', 'other']),
+  value: z.string().min(1).max(10_000),
+});
+export type SecretSetInput = z.infer<typeof SecretSetInput>;
+
+export const SecretRef = z.object({
+  id: Id,
+  name: z.string(),
+  /** Last few characters only, e.g. `…a9F2`, so users can tell keys apart. */
+  hint: z.string().max(8),
+  createdAt: Timestamp,
+});
+export type SecretRef = z.infer<typeof SecretRef>;
+
+export const AppInfo = z.object({
+  appVersion: z.string(),
+  electronVersion: z.string(),
+  nodeVersion: z.string(),
+  platform: z.enum(['win32', 'darwin', 'linux']),
+  arch: z.string(),
+  dataDir: z.string(),
+});
+export type AppInfo = z.infer<typeof AppInfo>;
+
+const channel = <Req extends z.ZodType, Res extends z.ZodType>(req: Req, res: Res) => ({
+  req,
+  res,
+});
+
+export const IPC_CHANNELS = {
+  'app.info': channel(Empty, AppInfo),
+
+  'projects.list': channel(Empty, z.array(Project)),
+  'projects.get': channel(
+    z.object({ projectId: Id }),
+    z.object({ project: Project, environments: z.array(Environment) }),
+  ),
+  'projects.create': channel(
+    ProjectCreateInput,
+    z.object({ project: Project, environment: Environment }),
+  ),
+  'projects.delete': channel(
+    z.object({ projectId: Id, confirmName: z.string() }),
+    z.object({ deleted: z.literal(true) }),
+  ),
+
+  'scope.get': channel(z.object({ environmentId: Id }), TargetScope.nullable()),
+  'scope.attest': channel(ScopeAttestationInput, TargetScope),
+
+  'secrets.set': channel(SecretSetInput, SecretRef),
+  'secrets.revoke': channel(z.object({ secretId: Id }), z.object({ revoked: z.literal(true) })),
+
+  'providers.list': channel(Empty, z.array(AiProvider)),
+  'providers.configure': channel(
+    z.object({
+      kind: ProviderKind,
+      displayName: z.string().min(1).max(80),
+      secretId: Id.optional(),
+      dataPolicy: ProviderDataPolicy.optional(),
+    }),
+    AiProvider,
+  ),
+  'providers.test': channel(z.object({ providerId: Id }), ProviderHealth),
+  'providers.assignModel': channel(
+    z.object({
+      role: AgentRole,
+      providerId: Id,
+      modelId: z.string().min(1),
+      effort: Effort.optional(),
+    }),
+    z.object({ ok: z.literal(true) }),
+  ),
+
+  'runs.start': channel(RunStartInput, TestRun),
+  'runs.list': channel(z.object({ projectId: Id }), z.array(TestRun)),
+  'runs.get': channel(z.object({ runId: Id }), TestRun),
+  'runs.control': channel(z.object({ runId: Id, action: RunControlAction }), TestRun),
+
+  'approvals.decide': channel(ApprovalDecision, Approval),
+
+  'findings.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(Finding)),
+  'findings.setStatus': channel(z.object({ findingId: Id, status: FindingStatus }), Finding),
+} as const;
+
+export type IpcChannel = keyof typeof IPC_CHANNELS;
+export type IpcRequest<C extends IpcChannel> = z.input<(typeof IPC_CHANNELS)[C]['req']>;
+export type IpcResponse<C extends IpcChannel> = z.output<(typeof IPC_CHANNELS)[C]['res']>;
+
+export function isIpcChannel(name: unknown): name is IpcChannel {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(IPC_CHANNELS, name);
+}
+
+/** Events pushed from the core to the renderer, on allowlisted topics only. */
+export const IPC_EVENTS = {
+  'run.state': z.object({ runId: Id, state: RunState, at: Timestamp }),
+  'run.action': z.object({
+    runId: Id,
+    seq: z.number().int().nonnegative(),
+    phase: z.string(),
+    summary: z.string().max(500),
+    at: Timestamp,
+  }),
+  'run.screencast': z.object({ runId: Id, mime: z.literal('image/jpeg'), base64: z.string() }),
+  'run.finding': z.object({ runId: Id, finding: Finding }),
+  'approval.requested': Approval,
+  'core.status': z.object({ status: z.enum(['starting', 'ready', 'restarting', 'failed']) }),
+} as const;
+
+export type IpcEventTopic = keyof typeof IPC_EVENTS;
+export type IpcEventPayload<T extends IpcEventTopic> = z.output<(typeof IPC_EVENTS)[T]>;
+
+export function isIpcEventTopic(name: unknown): name is IpcEventTopic {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(IPC_EVENTS, name);
+}
+
+export type IpcValidationResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: 'unknown_channel' | 'invalid_payload'; issues?: string[] };
+
+/** Validate a renderer request. Used by main before anything else touches the payload. */
+export function validateIpcRequest(
+  channelName: unknown,
+  payload: unknown,
+): IpcValidationResult<{ channel: IpcChannel; payload: unknown }> {
+  if (!isIpcChannel(channelName)) return { ok: false, error: 'unknown_channel' };
+  const parsed = IPC_CHANNELS[channelName].req.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: 'invalid_payload',
+      issues: parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
+    };
+  }
+  return { ok: true, value: { channel: channelName, payload: parsed.data } };
+}
