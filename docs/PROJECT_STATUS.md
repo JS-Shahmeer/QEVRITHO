@@ -8,8 +8,9 @@ Last updated: 2026-12-01
 
 | Work package | Status |
 |---|---|
-| 1. Repo foundation | **In review** (pull request open) |
-| 2–18 | Not started |
+| 1. Repo foundation | **Done** (PR #1, merged 2026-12-01) |
+| 2. Contracts & shared | **In review** (pull request open) |
+| 3–18 | Not started |
 
 ## Completed
 
@@ -24,13 +25,12 @@ Last updated: 2026-12-01
 | Module | Notes |
 |---|---|
 | `tools/repo-checks` | Package conventions, Windows path-length guard, forbidden secret files; 9 unit tests |
-
-No application modules yet.
+| `packages/contracts` | Entities, run lifecycle and budgets, findings and evidence, Scenario DSL v1, AI provider and engine contracts, IPC channel allowlist; 44 unit tests |
+| `packages/shared` | Redactor, redacting logger, error and Result types, ULIDs, cross-platform process-tree kill; 27 tests incl. planted-secret and real process-tree tests |
 
 ## Pending
 
-- Phase 1 work packages 2–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
-- Repository settings (owner action): set `main` as the default branch on GitHub.
+- Phase 1 work packages 3–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
 
 ## Open questions for the owner
 
@@ -55,4 +55,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Phase 1, work package 2: `contracts` and `shared` packages.
+Phase 1, work package 3: hardened Electron shell (`apps/desktop`).
