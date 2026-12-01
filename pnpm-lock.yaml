@@ -44,6 +44,9 @@ importers:
       '@qevritho/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@qevritho/core-service':
+        specifier: workspace:*
+        version: link:../../packages/core-service
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -85,8 +88,20 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/core-service:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@qevritho/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/shared:
     dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       pino:
         specifier: 10.4.0
         version: 10.4.0

@@ -1,9 +1,17 @@
-import type { AppInfo } from '@qevritho/contracts';
+import {
+  IPC_EVENTS,
+  isIpcEventTopic,
+  type AppInfo,
+  type CoreHealth,
+  type IpcEventTopic,
+} from '@qevritho/contracts';
 import { createLogger } from '@qevritho/shared';
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createInvokeHandler, INVOKE_CHANNEL } from './ipc-gateway.js';
+import { spawnElectronCore } from './core-process.js';
+import { CoreSupervisor } from './core-supervisor.js';
+import { createInvokeHandler, EVENT_CHANNEL, INVOKE_CHANNEL } from './ipc-gateway.js';
 import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
 import {
   APP_ENTRY_URL,
@@ -24,6 +32,37 @@ const contentSecurityPolicy = buildContentSecurityPolicy({ devServerOrigin });
 
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const preloadPath = join(import.meta.dirname, '../preload/index.cjs');
+const coreEntryPath = join(import.meta.dirname, 'core.js');
+
+let mainWindow: BrowserWindow | undefined;
+
+/** Send an event to the UI. Only topics in `IPC_EVENTS` with a schema-valid payload get through. */
+function broadcast(topic: IpcEventTopic, payload: unknown): void {
+  const parsed = IPC_EVENTS[topic].safeParse(payload);
+  if (!parsed.success) {
+    logger.warn({ topic }, 'event dropped: payload does not match its schema');
+    return;
+  }
+  const contents = mainWindow?.webContents;
+  if (contents === undefined || contents.isDestroyed()) return;
+  contents.send(EVENT_CHANNEL, { topic, payload: parsed.data });
+}
+
+const core = new CoreSupervisor({
+  logger,
+  spawn: () =>
+    spawnElectronCore(coreEntryPath, {
+      QEV_APP_VERSION: app.getVersion(),
+      QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
+    }),
+  onStatus: (status) => {
+    if (status !== 'stopped') broadcast('core.status', { status });
+  },
+  onEvent: (topic, payload) => {
+    if (isIpcEventTopic(topic) && topic !== 'core.status') broadcast(topic, payload);
+    else logger.warn({ topic }, 'event dropped: not an allowed UI event');
+  },
+});
 
 // Must run before `ready`: makes app:// a standard, secure origin (no file:// for the UI).
 protocol.registerSchemesAsPrivileged([
@@ -93,7 +132,10 @@ function registerIpc(): void {
   const handler = createInvokeHandler({
     logger,
     isTrustedSender: (url) => isTrustedAppUrl(url, devServerOrigin),
-    handlers: { 'app.info': appInfo },
+    handlers: {
+      'app.info': appInfo,
+      'core.health': (request) => core.request('core.health', request) as Promise<CoreHealth>,
+    },
     plannedIn: {
       'projects.list': 'work package 8',
       'projects.get': 'work package 8',
@@ -162,8 +204,6 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
-let mainWindow: BrowserWindow | undefined;
-
 app.on('second-instance', () => {
   if (mainWindow !== undefined) {
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -183,10 +223,22 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+// Give the core a chance to stop its jobs cleanly before the app exits (spec Rule 6: no orphans).
+let coreStopped = false;
+app.on('before-quit', (event) => {
+  if (coreStopped) return;
+  event.preventDefault();
+  void core.stop().finally(() => {
+    coreStopped = true;
+    app.quit();
+  });
+});
+
 void app.whenReady().then(() => {
   registerAppProtocol();
   hardenSession();
   registerIpc();
+  core.start();
   mainWindow = createMainWindow();
   logger.info({ version: app.getVersion(), dev: devServerUrl !== undefined }, 'QEVRITHO started');
 });

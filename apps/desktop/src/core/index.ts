@@ -1,0 +1,24 @@
+import { startCore } from '@qevritho/core-service';
+import { createLogger } from '@qevritho/shared';
+import { portEndpoint } from '../main/port-endpoint.js';
+
+/**
+ * Entry point of the core service `utilityProcess` (ADR-002). Main sends one `init` message carrying
+ * a MessagePort; everything after that is RPC over that port.
+ */
+const logger = createLogger({ name: 'core', level: process.env['QEV_LOG_LEVEL'] ?? 'info' });
+
+process.parentPort.once('message', (event) => {
+  const [port] = event.ports;
+  if (port === undefined) {
+    logger.error('core: started without an RPC port');
+    process.exit(1);
+  }
+  port.start();
+  startCore({
+    endpoint: portEndpoint(port),
+    logger,
+    version: process.env['QEV_APP_VERSION'] ?? '0.0.0',
+    onExit: (code) => process.exit(code),
+  });
+});

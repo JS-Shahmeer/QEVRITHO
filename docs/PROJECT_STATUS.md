@@ -10,8 +10,9 @@ Last updated: 2026-12-01
 |---|---|
 | 1. Repo foundation | **Done** (PR #1, merged 2026-12-01) |
 | 2. Contracts & shared | **Done** (PR #2, merged 2026-12-01) |
-| 3. Hardened Electron shell | **In review** (pull request open) |
-| 4–18 | Not started |
+| 3. Hardened Electron shell | **Done** (PR #3, merged 2026-12-01) |
+| 4. Core service & RPC | **In progress** (code and tests complete on the working branch; pull request not opened yet, paused by the owner) |
+| 5–18 | Not started |
 
 ## Completed
 
@@ -27,8 +28,9 @@ Last updated: 2026-12-01
 |---|---|
 | `tools/repo-checks` | Package conventions, Windows path-length guard, forbidden secret files; 9 unit tests |
 | `packages/contracts` | Entities, run lifecycle and budgets, findings and evidence, Scenario DSL v1, AI provider and engine contracts, IPC channel allowlist; 44 unit tests |
-| `packages/shared` | Redactor, redacting logger, error and Result types, ULIDs, cross-platform process-tree kill; 27 tests incl. planted-secret and real process-tree tests |
-| `apps/desktop` | Hardened Electron 45 shell: `app://` protocol with traversal guard, strict CSP, sandboxed preload exposing only `invoke`/`subscribe`, validated single-channel IPC gateway, navigation/permission/window guards, Electron fuses for packaged builds. Only `app.info` is wired; other channels answer "not implemented yet". 27 unit tests + 12 end-to-end tests that launch the real app |
+| `packages/shared` | Redactor, redacting logger, error and Result types, ULIDs, cross-platform process-tree kill, typed RPC client/server over message ports; 35 tests incl. planted-secret and real process-tree tests |
+| `apps/desktop` | Hardened Electron 45 shell: `app://` protocol with traversal guard, strict CSP, sandboxed preload exposing only `invoke`/`subscribe`, validated single-channel IPC gateway, navigation/permission/window guards, Electron fuses for packaged builds. Only `app.info` and `core.health` are wired; other channels answer "not implemented yet". Core supervisor restarts a crashed core with backoff and gives up after repeated crashes; UI shows a crash/recovery banner. 35 unit tests + 15 end-to-end tests that launch the real app |
+| `packages/core-service` | Core service for the `utilityProcess`: re-validates every request and response, `core.health`, job queue skeleton with cancellation and graceful shutdown; 15 tests |
 
 ## Pending
 
@@ -61,4 +63,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Phase 1, work package 4: core service in a `utilityProcess` with typed RPC to the main process.
+Open the pull request for work package 4 (core service), merge it when CI is green, then work package 5: database (Drizzle + better-sqlite3).

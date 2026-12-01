@@ -8,6 +8,7 @@ import {
   ProviderKind,
 } from './ai.js';
 import { Id, RiskClass, Timestamp } from './common.js';
+import { CoreHealth } from './rpc.js';
 import { Finding, FindingStatus } from './finding.js';
 import {
   Environment,
@@ -86,6 +87,7 @@ const channel = <Req extends z.ZodType, Res extends z.ZodType>(req: Req, res: Re
 
 export const IPC_CHANNELS = {
   'app.info': channel(Empty, AppInfo),
+  'core.health': channel(Empty, CoreHealth),
 
   'projects.list': channel(Empty, z.array(Project)),
   'projects.get': channel(

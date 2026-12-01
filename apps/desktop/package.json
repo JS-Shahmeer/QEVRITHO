@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@qevritho/contracts": "workspace:*",
+    "@qevritho/core-service": "workspace:*",
     "@qevritho/shared": "workspace:*"
   },
   "devDependencies": {
