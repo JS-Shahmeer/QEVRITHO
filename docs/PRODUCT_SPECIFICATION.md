@@ -1,6 +1,6 @@
 # QEVRITHO — Product Specification
 
-Status: **Proposed (Phase 0)**
+Status: **Accepted (approved 2026-12-01)**
 Full source text: [`reference/QEVRITHO_MASTER_SPEC.md`](reference/QEVRITHO_MASTER_SPEC.md). This document condenses it, records refinements agreed in Phase 0, and is the reference for scope decisions. Where they differ, this document and [DECISIONS](DECISIONS.md) win over the master spec.
 
 ## 1. Product

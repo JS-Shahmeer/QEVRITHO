@@ -1,6 +1,6 @@
 # QEVRITHO — Design System (dark-first)
 
-Status: **Proposed (Phase 0)** · ADR-011
+Status: **Accepted (approved 2026-12-01)** · ADR-011
 
 Direction from the product owner: **dark, good-looking, modern**. From the spec: premium, technical, information-rich but calm; no excessive gradients, glows or generic "AI dashboard" styling.
 

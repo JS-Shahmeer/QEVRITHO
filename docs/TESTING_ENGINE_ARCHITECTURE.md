@@ -1,6 +1,6 @@
 # QEVRITHO — Testing Engine Architecture
 
-Status: **Proposed (Phase 0)** · Related: [DECISIONS](DECISIONS.md) (ADR-006, 015) · [AI agent](AI_AGENT_ARCHITECTURE.md)
+Status: **Accepted (approved 2026-12-01)** · Related: [DECISIONS](DECISIONS.md) (ADR-006, 015) · [AI agent](AI_AGENT_ARCHITECTURE.md)
 
 ## 1. Goal
 

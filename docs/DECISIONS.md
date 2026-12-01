@@ -1,6 +1,6 @@
 # QEVRITHO — Architecture Decisions & Specification Review
 
-Status: **Proposed — awaiting product-owner approval (Phase 0)**
+Status: **Accepted: approved by the product owner on 2026-12-01**
 Date: 2026-12-01
 Source specification: [`docs/reference/QEVRITHO_MASTER_SPEC.md`](reference/QEVRITHO_MASTER_SPEC.md)
 
@@ -9,7 +9,7 @@ This document has two parts:
 1. **Specification review**: weaknesses and gaps in the master specification, with a recommended fix for each.
 2. **Architecture Decision Records (ADRs)**: every significant technical decision, its alternatives and its trade-offs.
 
-Every ADR is *Proposed* until the product owner approves Phase 0. After approval, changes to an ADR require a new ADR that supersedes it.
+All ADRs below were **accepted** on 2026-12-01. Changes to an ADR now require a new ADR that supersedes it.
 
 ---
 
