@@ -19,7 +19,7 @@
     "format:check": "prettier . --check",
     "deps:check": "depcruise apps packages tools --config .dependency-cruiser.cjs",
     "repo:check": "node tools/repo-checks/dist/cli.js",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm deps:check && pnpm repo:check"
+    "verify": "pnpm format:check && pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm deps:check && pnpm repo:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
