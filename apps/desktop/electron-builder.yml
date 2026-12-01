@@ -1,0 +1,23 @@
+# Packaging is completed in work package 17. Security fuses are declared now (ADR-017).
+appId: com.qevritho.desktop
+productName: QEVRITHO
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+asar: true
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

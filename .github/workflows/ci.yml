@@ -54,6 +54,20 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Allow the Electron sandbox on Linux
+        if: runner.os == 'Linux'
+        # Ubuntu 24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: End-to-end tests (desktop app)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a pnpm test:e2e
+          else
+            pnpm test:e2e
+          fi
+
       - name: Module boundaries
         run: pnpm deps:check
 

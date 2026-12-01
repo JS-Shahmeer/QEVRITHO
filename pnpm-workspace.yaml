@@ -3,3 +3,7 @@ packages:
   - 'packages/*'
   - 'tools/*'
   - 'fixtures/sites/*'
+
+# Packages allowed to run install scripts (Electron downloads its binary).
+onlyBuiltDependencies:
+  - electron
