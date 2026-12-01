@@ -1,0 +1,7 @@
+# Normalize line endings: LF in the repo, regardless of the developer's OS (Windows-first project).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.zip binary

@@ -1,6 +1,6 @@
 # QEVRITHO — System Architecture
 
-Status: **Proposed (Phase 0)** · Related: [DECISIONS](DECISIONS.md) · [AI agent](AI_AGENT_ARCHITECTURE.md) · [Engines](TESTING_ENGINE_ARCHITECTURE.md) · [Database](DATABASE_SCHEMA.md) · [Security](SECURITY_ARCHITECTURE.md)
+Status: **Accepted (approved 2026-12-01)** · Related: [DECISIONS](DECISIONS.md) · [AI agent](AI_AGENT_ARCHITECTURE.md) · [Engines](TESTING_ENGINE_ARCHITECTURE.md) · [Database](DATABASE_SCHEMA.md) · [Security](SECURITY_ARCHITECTURE.md)
 
 ## 1. Guiding principles
 

@@ -1,6 +1,6 @@
 # QEVRITHO — Database Schema
 
-Status: **Proposed (Phase 0)** · Engine: SQLite (WAL, foreign keys ON) via Drizzle ORM + better-sqlite3 (ADR-003)
+Status: **Accepted (approved 2026-12-01)** · Engine: SQLite (WAL, foreign keys ON) via Drizzle ORM + better-sqlite3 (ADR-003)
 
 Conventions:
 

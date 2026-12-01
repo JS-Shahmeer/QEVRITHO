@@ -4,24 +4,33 @@ Last updated: 2026-12-01
 
 ## Current phase
 
-**Phase 0: Architecture & planning.** Documents drafted, **awaiting product-owner approval**. No application code has been written.
+**Phase 1: Milestone 1, first autonomous web test.** Phase 0 architecture was approved by the product owner on 2026-12-01.
+
+| Work package | Status |
+|---|---|
+| 1. Repo foundation | **In review** (pull request open) |
+| 2–18 | Not started |
 
 ## Completed
 
 | Item | Notes |
 |---|---|
-| Specification review | 17 weaknesses identified with recommendations ([DECISIONS](DECISIONS.md) Part 1) |
-| Architecture decisions | ADR-001 … ADR-017 proposed |
-| Architecture documents | PRODUCT_SPECIFICATION, SYSTEM_ARCHITECTURE, AI_AGENT_ARCHITECTURE, TESTING_ENGINE_ARCHITECTURE, DATABASE_SCHEMA, SECURITY_ARCHITECTURE, DESIGN_SYSTEM, IMPLEMENTATION_ROADMAP |
+| Phase 0: specification review | 17 weaknesses identified with recommendations ([DECISIONS](DECISIONS.md) Part 1) |
+| Phase 0: architecture decisions | ADR-001 … ADR-017 accepted |
+| Phase 0: architecture documents | PRODUCT_SPECIFICATION, SYSTEM_ARCHITECTURE, AI_AGENT_ARCHITECTURE, TESTING_ENGINE_ARCHITECTURE, DATABASE_SCHEMA, SECURITY_ARCHITECTURE, DESIGN_SYSTEM, IMPLEMENTATION_ROADMAP |
 
 ## Completed modules
 
-None. Implementation has not started.
+| Module | Notes |
+|---|---|
+| `tools/repo-checks` | Package conventions, Windows path-length guard, forbidden secret files; 9 unit tests |
+
+No application modules yet.
 
 ## Pending
 
-- Owner approval of Phase 0 (including the re-sequenced roadmap, ADR-010).
-- Phase 1 work packages 1–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
+- Phase 1 work packages 2–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
+- Repository settings (owner action): set `main` as the default branch on GitHub.
 
 ## Open questions for the owner
 
@@ -30,7 +39,7 @@ None. Implementation has not started.
 
 ## Known bugs
 
-None (no code yet).
+None.
 
 ## Technical limitations (documented in advance)
 
@@ -38,6 +47,7 @@ None (no code yet).
 - Copyleft tools (k6, MobSF, Semgrep CE) will be external executables only; legal review needed before commercial release.
 - Linux without a keyring cannot strongly encrypt secrets.
 - Sites with aggressive bot protection may block automated testing; QEVRITHO will report this instead of bypassing it.
+- TypeScript is pinned to 6.0.x because `typescript-eslint` does not yet support TypeScript 7.
 
 ## Important decisions
 
@@ -45,4 +55,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-After approval: **Phase 1, work package 1 (repo foundation)**.
+Phase 1, work package 2: `contracts` and `shared` packages.

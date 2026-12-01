@@ -1,6 +1,6 @@
 # QEVRITHO — Implementation Roadmap
 
-Status: **Proposed (Phase 0)** · ADR-010
+Status: **Accepted (approved 2026-12-01)** · ADR-010
 
 ## 1. Why the order changed
 

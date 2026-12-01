@@ -1,6 +1,6 @@
 # QEVRITHO — Security Architecture
 
-Status: **Proposed (Phase 0)** · Related: [DECISIONS](DECISIONS.md) (ADR-002, 005, 015, 016, 017) · [AI agent §7–8](AI_AGENT_ARCHITECTURE.md)
+Status: **Accepted (approved 2026-12-01)** · Related: [DECISIONS](DECISIONS.md) (ADR-002, 005, 015, 016, 017) · [AI agent §7–8](AI_AGENT_ARCHITECTURE.md)
 
 QEVRITHO is a desktop app that drives browsers against untrusted websites, holds API keys and client credentials, and (later) reads and modifies source code with AI assistance. Security is a core requirement, not a phase.
 

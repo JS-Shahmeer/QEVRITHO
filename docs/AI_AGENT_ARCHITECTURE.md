@@ -1,6 +1,6 @@
 # QEVRITHO — AI Agent Architecture
 
-Status: **Proposed (Phase 0)** · Related: [DECISIONS](DECISIONS.md) (ADR-007, 008, 009) · [Engines](TESTING_ENGINE_ARCHITECTURE.md) · [Security](SECURITY_ARCHITECTURE.md)
+Status: **Accepted (approved 2026-12-01)** · Related: [DECISIONS](DECISIONS.md) (ADR-007, 008, 009) · [Engines](TESTING_ENGINE_ARCHITECTURE.md) · [Security](SECURITY_ARCHITECTURE.md)
 
 ## 1. Design stance
 
