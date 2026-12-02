@@ -1,0 +1,18 @@
+# @qevritho/core-service
+
+The core service runs in its own Electron `utilityProcess`, separate from the UI and the main process
+([SYSTEM_ARCHITECTURE §2](../../docs/SYSTEM_ARCHITECTURE.md), ADR-002). It is the composition root:
+later work packages plug the database, AI provider, engines and the agent in here.
+
+This package has no Electron dependency. The desktop app's tiny process entry
+(`apps/desktop/src/core/index.ts`) adapts Electron's `MessagePortMain` to the `MessageEndpoint`
+interface from `@qevritho/shared` and calls `startCore`. Tests use Node's `worker_threads` ports.
+
+| Module      | Contents                                                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`      | `startCore`: serves RPC, re-validates every request and response against `IPC_CHANNELS`, answers `core.health`, shuts down cleanly on the supervisor's request |
+| `job-queue` | `JobQueue`: FIFO queue with a concurrency limit, cooperative cancellation through `AbortSignal`, bounded history and a graceful shutdown with a deadline       |
+
+Channels without a handler answer `unavailable`, so the UI never shows a fake feature. Jobs are kept in
+memory only; persistence arrives with the database (work package 5) and the orchestrator (work
+package 13).

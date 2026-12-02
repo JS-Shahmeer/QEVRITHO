@@ -6,7 +6,13 @@ export default defineConfig({
   main: {
     build: {
       outDir: 'out/main',
-      rolldownOptions: { input: { index: resolve(import.meta.dirname, 'src/main/index.ts') } },
+      rolldownOptions: {
+        input: {
+          index: resolve(import.meta.dirname, 'src/main/index.ts'),
+          // Entry of the core service utilityProcess (ADR-002).
+          core: resolve(import.meta.dirname, 'src/core/index.ts'),
+        },
+      },
     },
   },
   preload: {
