@@ -11,7 +11,7 @@ Last updated: 2026-12-01
 | 1. Repo foundation | **Done** (PR #1, merged 2026-12-01) |
 | 2. Contracts & shared | **Done** (PR #2, merged 2026-12-01) |
 | 3. Hardened Electron shell | **Done** (PR #3, merged 2026-12-01) |
-| 4. Core service & RPC | **In progress** (code and tests complete on the working branch; pull request not opened yet, paused by the owner) |
+| 4. Core service & RPC | **In review** (pull request open) |
 | 5–18 | Not started |
 
 ## Completed
@@ -63,4 +63,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Open the pull request for work package 4 (core service), merge it when CI is green, then work package 5: database (Drizzle + better-sqlite3).
+Work package 5: database (Drizzle + better-sqlite3), once the owner says to continue.
