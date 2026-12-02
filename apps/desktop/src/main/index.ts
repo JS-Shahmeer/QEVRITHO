@@ -53,6 +53,7 @@ const core = new CoreSupervisor({
   spawn: () =>
     spawnElectronCore(coreEntryPath, {
       QEV_APP_VERSION: app.getVersion(),
+      QEV_DATA_DIR: app.getPath('userData'),
       QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
     }),
   onStatus: (status) => {
@@ -68,6 +69,11 @@ const core = new CoreSupervisor({
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
+
+// Tests run against a throwaway data folder. Development builds only; the packaged app ignores it.
+const userDataOverride = app.isPackaged ? undefined : process.env['QEV_USER_DATA_DIR'];
+if (userDataOverride !== undefined && userDataOverride !== '')
+  app.setPath('userData', userDataOverride);
 
 // Only one QEVRITHO instance per user: a second launch focuses the existing window.
 if (!app.requestSingleInstanceLock()) {

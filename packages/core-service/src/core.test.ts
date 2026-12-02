@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createLogger, createRpcClient, QevError, type MessageEndpoint } from '@qevritho/shared';
 import { MessageChannel, type MessagePort } from 'node:worker_threads';
 import { Writable } from 'node:stream';
@@ -61,6 +64,7 @@ describe('core service', () => {
       startedAt: 1_000,
       uptimeMs: 250,
       jobs: { queued: 0, running: 0 },
+      database: { schemaVersion: 1, firstStartedAt: 1_000 },
     });
   });
 
@@ -127,5 +131,39 @@ describe('core service', () => {
     });
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(core.queue.get(id)?.status).toBe('cancelled');
+  });
+});
+
+describe('core service storage', () => {
+  it('creates the database in the data folder and keeps it across restarts', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'qev-core-'));
+    try {
+      const start = (at: number) => {
+        const { port1, port2 } = new MessageChannel();
+        const core = startCore({
+          endpoint: endpoint(port2),
+          logger: silent,
+          version: 't',
+          onExit: () => undefined,
+          dataDir,
+          now: () => at,
+        });
+        return { core, client: createRpcClient(endpoint(port1)) };
+      };
+      const first = start(111);
+      await expect(first.client.request('core.health', {})).resolves.toMatchObject({
+        database: { schemaVersion: 1, firstStartedAt: 111 },
+      });
+      await first.core.shutdown();
+      expect(existsSync(join(dataDir, 'qevritho.db'))).toBe(true);
+
+      const second = start(222);
+      await expect(second.client.request('core.health', {})).resolves.toMatchObject({
+        database: { firstStartedAt: 111 },
+      });
+      await second.core.shutdown();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });

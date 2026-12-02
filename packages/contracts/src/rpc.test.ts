@@ -55,6 +55,7 @@ describe('core.health channel', () => {
       startedAt: 1_700_000_000_000,
       uptimeMs: 12,
       jobs: { queued: 0, running: 0 },
+      database: { schemaVersion: 1, firstStartedAt: 1_700_000_000_000 },
     };
     expect(CoreHealth.safeParse(health).success).toBe(true);
     expect(CoreHealth.safeParse({ ...health, pid: 0 }).success).toBe(false);

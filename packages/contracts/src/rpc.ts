@@ -65,5 +65,11 @@ export const CoreHealth = z.object({
     queued: z.number().int().nonnegative(),
     running: z.number().int().nonnegative(),
   }),
+  database: z.object({
+    /** Highest migration applied. */
+    schemaVersion: z.number().int().nonnegative(),
+    /** When this data folder was first used; proves data persists across restarts. */
+    firstStartedAt: Timestamp,
+  }),
 });
 export type CoreHealth = z.infer<typeof CoreHealth>;

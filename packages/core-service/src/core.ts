@@ -6,7 +6,9 @@ import {
   type IpcRequest,
   type IpcResponse,
 } from '@qevritho/contracts';
+import { openDatabase, SettingsRepository, type DatabaseHandle } from '@qevritho/database';
 import { QevError, serveRpc, type MessageEndpoint, type QevLogger } from '@qevritho/shared';
+import { join } from 'node:path';
 import { JobQueue } from './job-queue.js';
 
 export type CoreHandler<C extends IpcChannel> = (request: IpcRequest<C>) => Promise<IpcResponse<C>>;
@@ -24,10 +26,18 @@ export interface CoreOptions {
   handlers?: CoreHandlers;
   /** How long running jobs get to stop on shutdown. Default 3 s. */
   shutdownGraceMs?: number;
+  /**
+   * Folder holding `qevritho.db` (the app's user-data folder). Omitted in tests: the database is
+   * then kept in memory.
+   */
+  dataDir?: string;
 }
+
+export const DATABASE_FILE_NAME = 'qevritho.db';
 
 export interface CoreService {
   readonly queue: JobQueue;
+  readonly database: DatabaseHandle;
   /** Send an event to main; main forwards only topics in `IPC_EVENTS` to the UI. */
   emit(topic: string, payload: unknown): void;
   shutdown(): Promise<void>;
@@ -49,6 +59,14 @@ export function startCore(options: CoreOptions): CoreService {
   } = options;
   const startedAt = now();
   const queue = new JobQueue({ concurrency: 1, logger });
+  // Opening the database runs pending migrations (with a backup first). If it throws, the process
+  // exits and the supervisor reports the failure rather than serving requests without storage.
+  const database = openDatabase({
+    path: options.dataDir === undefined ? ':memory:' : join(options.dataDir, DATABASE_FILE_NAME),
+    logger,
+  });
+  const settings = new SettingsRepository(database.db, now);
+  const firstStartedAt = settings.getOrInit('app.first_started_at', () => startedAt);
 
   const handlers: CoreHandlers = {
     'core.health': (): Promise<CoreHealth> =>
@@ -59,6 +77,7 @@ export function startCore(options: CoreOptions): CoreService {
         startedAt,
         uptimeMs: Math.max(0, now() - startedAt),
         jobs: queue.stats(),
+        database: { schemaVersion: database.schemaVersion, firstStartedAt },
       }),
     ...options.handlers,
   };
@@ -95,6 +114,7 @@ export function startCore(options: CoreOptions): CoreService {
       logger.info('core: shutting down');
       await queue.shutdown({ graceMs: shutdownGraceMs });
       server.dispose();
+      database.close();
       onExit(0);
     })();
     return stopping;
@@ -109,9 +129,10 @@ export function startCore(options: CoreOptions): CoreService {
     },
   });
 
-  logger.info({ pid, version }, 'core: ready');
+  logger.info({ pid, version, schemaVersion: database.schemaVersion }, 'core: ready');
   return {
     queue,
+    database,
     emit: (topic, payload) => {
       server.emit(topic, payload);
     },

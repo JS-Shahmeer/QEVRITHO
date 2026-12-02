@@ -5,6 +5,8 @@ import {
   type ElectronApplication,
   type Page,
 } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
@@ -40,7 +42,11 @@ async function rawInvoke(channel: unknown, payload: unknown): Promise<Envelope> 
 test.beforeAll(async () => {
   app = await electron.launch({
     args: [...(isRoot ? ['--no-sandbox'] : []), mainEntry],
-    env: { ...process.env, QEV_LOG_LEVEL: 'warn' },
+    env: {
+      ...process.env,
+      QEV_LOG_LEVEL: 'warn',
+      QEV_USER_DATA_DIR: mkdtempSync(join(tmpdir(), 'qev-e2e-')),
+    },
   });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
