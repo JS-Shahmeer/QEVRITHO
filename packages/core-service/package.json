@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@qevritho/contracts": "workspace:*",
+    "@qevritho/database": "workspace:*",
     "@qevritho/shared": "workspace:*"
   }
 }

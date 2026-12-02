@@ -7,6 +7,9 @@ files:
   - out/**
   - package.json
 asar: true
+# Native SQLite binaries (better-sqlite3 N-API prebuilds) cannot be loaded from inside the ASAR.
+asarUnpack:
+  - '**/*.node'
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true

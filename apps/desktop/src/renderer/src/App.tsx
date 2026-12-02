@@ -66,6 +66,8 @@ function CoreCard({ core }: { core: CoreView }) {
           <>
             <dt>Process ID</dt>
             <dd data-testid="core-pid">{core.health.pid}</dd>
+            <dt>Database</dt>
+            <dd data-testid="core-db">schema v{core.health.database.schemaVersion}</dd>
             <dt>Jobs</dt>
             <dd>
               {core.health.jobs.running} running, {core.health.jobs.queued} queued

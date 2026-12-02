@@ -93,6 +93,9 @@ importers:
       '@qevritho/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@qevritho/database':
+        specifier: workspace:*
+        version: link:../database
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../shared

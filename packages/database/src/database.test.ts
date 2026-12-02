@@ -30,7 +30,9 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-const tables = Object.values(schema).filter((v): v is SQLiteTable => is(v, SQLiteTable));
+const tables = (Object.values(schema) as unknown[]).filter((v): v is SQLiteTable =>
+  is(v, SQLiteTable),
+);
 
 const ulid = (n: number) => `01J${String(n).padStart(23, '0')}`;
 

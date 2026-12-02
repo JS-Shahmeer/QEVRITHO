@@ -19,6 +19,7 @@ process.parentPort.once('message', (event) => {
     endpoint: portEndpoint(port),
     logger,
     version: process.env['QEV_APP_VERSION'] ?? '0.0.0',
+    ...(process.env['QEV_DATA_DIR'] === undefined ? {} : { dataDir: process.env['QEV_DATA_DIR'] }),
     onExit: (code) => process.exit(code),
   });
 });
