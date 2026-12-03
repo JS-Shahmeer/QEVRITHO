@@ -84,10 +84,11 @@ describe('openDatabase', { timeout: 30_000 }, () => {
     }
   });
 
-  it('turns on WAL and foreign keys for a file database', () => {
+  it('turns on WAL, foreign keys and secure delete for a file database', () => {
     const { sqlite } = open({ path: join(tempDir(), 'qevritho.db') });
     expect(sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
     expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+    expect(sqlite.pragma('secure_delete', { simple: true })).toBe(1);
   });
 
   it('keeps data across restarts without re-running migrations or backing up', () => {

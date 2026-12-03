@@ -3,6 +3,7 @@ import {
   isIpcEventTopic,
   type AppInfo,
   type CoreHealth,
+  type IpcChannel,
   type IpcEventTopic,
 } from '@qevritho/contracts';
 import { createLogger } from '@qevritho/shared';
@@ -12,7 +13,12 @@ import { pathToFileURL } from 'node:url';
 import { spawnElectronCore } from './core-process.js';
 import { CoreSupervisor } from './core-supervisor.js';
 import { electronCipher } from './electron-cipher.js';
-import { createInvokeHandler, EVENT_CHANNEL, INVOKE_CHANNEL } from './ipc-gateway.js';
+import {
+  createInvokeHandler,
+  EVENT_CHANNEL,
+  INVOKE_CHANNEL,
+  type IpcHandlers,
+} from './ipc-gateway.js';
 import { SecretVault } from './secret-vault.js';
 import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
 import {
@@ -129,6 +135,13 @@ function hardenSession(): void {
 // Secrets are encrypted and decrypted only here in main; the core stores ciphertext (ADR-012).
 const vault = new SecretVault(electronCipher, core);
 
+/** Handlers that pass a validated request straight to the core, which validates it again. */
+function forwardToCore(channels: readonly IpcChannel[]): IpcHandlers {
+  const handlers: Record<string, (request: unknown) => Promise<unknown>> = {};
+  for (const channel of channels) handlers[channel] = (request) => core.request(channel, request);
+  return handlers;
+}
+
 function registerIpc(): void {
   const appInfo = (): Promise<AppInfo> =>
     Promise.resolve({
@@ -149,19 +162,28 @@ function registerIpc(): void {
       'secrets.set': (request) => vault.set(request),
       'secrets.revoke': (request) => vault.revoke(request.secretId),
       'secrets.list': () => vault.list(),
+      'credentials.set': (request) => vault.setTestLogin(request),
+      // Served by the core service (work package 8). `runs.start` only checks the scope gate so far.
+      ...forwardToCore([
+        'projects.list',
+        'projects.get',
+        'projects.create',
+        'projects.update',
+        'projects.delete',
+        'environments.create',
+        'environments.update',
+        'environments.delete',
+        'credentials.delete',
+        'scope.get',
+        'scope.attest',
+        'runs.start',
+      ]),
     },
     plannedIn: {
-      'projects.list': 'work package 8',
-      'projects.get': 'work package 8',
-      'projects.create': 'work package 8',
-      'projects.delete': 'work package 8',
-      'scope.get': 'work package 8',
-      'scope.attest': 'work package 8',
       'providers.list': 'work package 9',
       'providers.configure': 'work package 9',
       'providers.test': 'work package 9',
       'providers.assignModel': 'work package 9',
-      'runs.start': 'work package 13',
       'runs.list': 'work package 13',
       'runs.get': 'work package 13',
       'runs.control': 'work package 13',

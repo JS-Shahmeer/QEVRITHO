@@ -47,6 +47,9 @@ export function openDatabase(options: OpenDatabaseOptions): DatabaseHandle {
     sqlite.pragma('foreign_keys = ON');
     sqlite.pragma('busy_timeout = 5000');
     sqlite.pragma('synchronous = NORMAL');
+    // Overwrite deleted content (e.g. a deleted project's secret ciphertext) instead of leaving it
+    // in free pages.
+    sqlite.pragma('secure_delete = ON');
 
     const latest = migrations.at(-1)?.version ?? 0;
     const current = sqlite.pragma('user_version', { simple: true }) as number;

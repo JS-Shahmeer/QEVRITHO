@@ -1,4 +1,5 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import type { IpcChannel, IpcRequest } from '@qevritho/contracts';
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IpcError, invoke } from './ipc';
 
 export const queryClient = new QueryClient({
@@ -39,4 +40,26 @@ export function useProjects() {
 
 export function useProviders() {
   return useQuery({ queryKey: queryKeys.providers, queryFn: () => invoke('providers.list', {}) });
+}
+
+export function useProject(projectId: string) {
+  return useQuery({
+    queryKey: ['projects.get', projectId],
+    queryFn: () => invoke('projects.get', { projectId }),
+  });
+}
+
+/**
+ * A bridge mutation that refreshes project data afterwards. Errors stay on the mutation, so each
+ * form shows its own message next to the fields.
+ */
+export function useProjectMutation<C extends IpcChannel>(channel: C) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: IpcRequest<C>) => invoke(channel, payload),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ['projects.get'] });
+      await client.invalidateQueries({ queryKey: queryKeys.projects });
+    },
+  });
 }

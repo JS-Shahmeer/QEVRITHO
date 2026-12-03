@@ -94,6 +94,8 @@ export function SecretsCard() {
   };
 
   const vault = secrets.data?.vault;
+  // Test logins are managed on their project's page; revoking them here would break the login.
+  const globalSecrets = secrets.data?.secrets.filter((s) => s.scope === 'global') ?? [];
 
   return (
     <Card aria-labelledby="secrets-heading">
@@ -173,15 +175,15 @@ export function SecretsCard() {
         )}
         {secrets.isPending && <StatePanel state="loading" title="Loading secrets…" />}
         {secrets.isError && <QueryErrorPanel error={secrets.error} what="Secrets" />}
-        {secrets.isSuccess && secrets.data.secrets.length === 0 && (
+        {secrets.isSuccess && globalSecrets.length === 0 && (
           <StatePanel state="empty" title="No secrets saved yet" />
         )}
-        {secrets.isSuccess && secrets.data.secrets.length > 0 && (
+        {secrets.isSuccess && globalSecrets.length > 0 && (
           <ul
             className="divide-y divide-border rounded-card border border-border"
             data-testid="secret-list"
           >
-            {secrets.data.secrets.map((s) => (
+            {globalSecrets.map((s) => (
               <li key={s.id} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="font-medium">{s.name}</span>
                 <Badge>{KIND_LABEL[s.kind]}</Badge>

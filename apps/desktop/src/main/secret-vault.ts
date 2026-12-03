@@ -1,11 +1,13 @@
 import type {
+  CredentialSummary,
   SecretRef,
   SecretSetInput,
   SecretSummary,
   SecretKind,
+  TestLoginSetInput,
   VaultStatus,
 } from '@qevritho/contracts';
-import { defaultRedactor, QevError, type Redactor } from '@qevritho/shared';
+import { defaultRedactor, newId, QevError, type Redactor } from '@qevritho/shared';
 
 /** OS encryption as main sees it (Electron `safeStorage` in the app; a fake in tests). */
 export interface SecretCipher {
@@ -76,6 +78,42 @@ export class SecretVault {
       })) as SecretRef;
     } finally {
       unregister();
+    }
+  }
+
+  /**
+   * Saves a test login: username and password become two environment-scoped vault secrets, then
+   * the core links them to the environment. If linking fails, the fresh secrets are revoked.
+   */
+  async setTestLogin(input: TestLoginSetInput): Promise<CredentialSummary> {
+    const credentialId = newId();
+    const base = { scope: 'environment' as const, scopeId: input.environmentId };
+    const username = await this.set({
+      ...base,
+      name: `cred.${credentialId}.username`,
+      kind: 'target_username',
+      value: input.username,
+    });
+    let password: SecretRef | undefined;
+    try {
+      password = await this.set({
+        ...base,
+        name: `cred.${credentialId}.password`,
+        kind: 'target_password',
+        value: input.password,
+      });
+      return (await this.core.request('credentials.link', {
+        credentialId,
+        environmentId: input.environmentId,
+        label: input.label,
+        usernameSecretId: username.id,
+        passwordSecretId: password.id,
+      })) as CredentialSummary;
+    } catch (error) {
+      for (const ref of [username, password]) {
+        if (ref !== undefined) await this.revoke(ref.id).catch(() => undefined);
+      }
+      throw error;
     }
   }
 

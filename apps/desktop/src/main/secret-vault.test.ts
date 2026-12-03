@@ -51,7 +51,7 @@ function setup(cipher = fakeCipher(), redactor = new Redactor()) {
   });
   cores.push(core);
   const client = createRpcClient(endpoint(port1));
-  return { vault: new SecretVault(cipher, client, redactor), core, redactor };
+  return { vault: new SecretVault(cipher, client, redactor), core, redactor, client };
 }
 
 afterEach(async () => {
@@ -134,5 +134,51 @@ describe('hintFor', () => {
     expect(hintFor('token', 'short-token')).toBe('••••');
     expect(hintFor('target_password', 'a-very-long-password-1234')).toBe('••••');
     expect(hintFor('target_username', 'qa-user@example.com')).toBe('••••');
+  });
+});
+
+describe('SecretVault test logins', () => {
+  const createEnvironment = async (client: ReturnType<typeof setup>['client']) =>
+    (
+      (await client.request('projects.create', {
+        name: 'Shop',
+        environment: { name: 'Staging', kind: 'staging', baseUrl: 'https://shop.example.com' },
+      })) as { environment: { id: string } }
+    ).environment;
+
+  it('stores the username and password as encrypted environment secrets and links them', async () => {
+    const { vault, core, client } = setup();
+    const environment = await createEnvironment(client);
+    const credential = await vault.setTestLogin({
+      environmentId: environment.id,
+      label: 'Admin',
+      username: 'qa-admin@example.com',
+      password: 'Pa55-word-PLAINTEXT',
+    });
+    expect(credential).toMatchObject({ label: 'Admin', usable: true });
+    const dump = JSON.stringify(core.database.sqlite.prepare('select * from secrets').all());
+    expect(dump).not.toContain('Pa55-word-PLAINTEXT');
+    expect(dump).not.toContain('qa-admin@example.com');
+    const row = core.database.sqlite
+      .prepare('select password_secret_id as id from environment_credentials')
+      .get() as { id: string };
+    const revealed = await vault.reveal(row.id);
+    expect(revealed.value).toBe('Pa55-word-PLAINTEXT');
+    revealed.release();
+  });
+
+  it('leaves nothing behind when the environment does not exist', async () => {
+    const { vault, core } = setup();
+    await expect(
+      vault.setTestLogin({
+        environmentId: '01J00000000000000000000099',
+        label: 'Admin',
+        username: 'u',
+        password: 'p',
+      }),
+    ).rejects.toMatchObject({ kind: 'not_found' });
+    expect(
+      core.database.sqlite.prepare('select * from secrets where revoked_at is null').all(),
+    ).toEqual([]);
   });
 });

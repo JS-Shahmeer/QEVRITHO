@@ -23,7 +23,7 @@ export function DialogContent({
       <D.Overlay className="fixed inset-0 z-40 bg-black/50" />
       <D.Content
         className={cn(
-          'fixed top-[15vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2',
+          'fixed top-[10vh] left-1/2 z-50 max-h-[80vh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto',
           'rounded-dialog border border-border bg-surface-1 shadow-[var(--shadow-overlay)] focus:outline-none',
           className,
         )}

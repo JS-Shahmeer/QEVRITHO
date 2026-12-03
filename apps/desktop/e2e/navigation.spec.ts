@@ -71,12 +71,15 @@ test('every Milestone 1 screen opens from the sidebar', async () => {
 });
 
 test('unbuilt features say so and name the work package', async () => {
-  await page.getByRole('navigation').getByRole('link', { name: 'Projects' }).click();
-  const panel = page.locator('[data-state="not-implemented"]');
-  await expect(panel).toContainText('Not implemented yet (planned in work package 8)');
+  const nav = page.getByRole('navigation');
+  await nav.getByRole('link', { name: 'AI Models' }).click();
+  await expect(page.locator('[data-state="not-implemented"]')).toContainText(
+    'Not implemented yet (planned in work package 9)',
+  );
 
-  await page.getByRole('navigation').getByRole('link', { name: 'AI Models' }).click();
-  await expect(page.locator('[data-state="not-implemented"]')).toContainText('work package 9');
+  // Screens that need a project say so while there are none.
+  await nav.getByRole('link', { name: 'Findings' }).click();
+  await expect(page.locator('[data-state="empty"]')).toContainText('Create a project first');
 });
 
 test('Ctrl+K opens the command palette and navigates', async () => {

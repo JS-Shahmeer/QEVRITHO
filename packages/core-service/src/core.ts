@@ -5,18 +5,16 @@ import {
   isCoreChannel,
   isIpcChannel,
   type CoreHealth,
-  type IpcChannel,
-  type IpcRequest,
-  type IpcResponse,
 } from '@qevritho/contracts';
 import { openDatabase, SettingsRepository, type DatabaseHandle } from '@qevritho/database';
 import { QevError, serveRpc, type MessageEndpoint, type QevLogger } from '@qevritho/shared';
 import { join } from 'node:path';
+import type { CoreHandlers } from './handler-types.js';
 import { JobQueue } from './job-queue.js';
+import { createProjectHandlers } from './project-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
 
-export type CoreHandler<C extends IpcChannel> = (request: IpcRequest<C>) => Promise<IpcResponse<C>>;
-export type CoreHandlers = { [C in IpcChannel]?: CoreHandler<C> };
+export type { CoreHandler, CoreHandlers } from './handler-types.js';
 
 export interface CoreOptions {
   endpoint: MessageEndpoint;
@@ -72,10 +70,16 @@ export function startCore(options: CoreOptions): CoreService {
   const settings = new SettingsRepository(database.db, now);
   const firstStartedAt = settings.getOrInit('app.first_started_at', () => startedAt);
   // Main-only channels (not in IPC_CHANNELS, so the renderer cannot reach them through main).
-  const internal = createVaultHandlers(database.db, now) as Record<
-    string,
-    (req: unknown) => Promise<unknown>
-  >;
+  const projects = createProjectHandlers({
+    db: database.db,
+    now,
+    logger,
+    dataDir: options.dataDir,
+  });
+  const internal = {
+    ...createVaultHandlers(database.db, now),
+    ...projects.internal,
+  } as Record<string, (req: unknown) => Promise<unknown>>;
 
   const handlers: CoreHandlers = {
     'core.health': (): Promise<CoreHealth> =>
@@ -88,6 +92,7 @@ export function startCore(options: CoreOptions): CoreService {
         jobs: queue.stats(),
         database: { schemaVersion: database.schemaVersion, firstStartedAt },
       }),
+    ...projects.handlers,
     ...options.handlers,
   };
 
