@@ -7,3 +7,4 @@ export * from './ai.js';
 export * from './engine.js';
 export * from './ipc.js';
 export * from './rpc.js';
+export * from './vault.js';

@@ -1,5 +1,8 @@
+import type { z } from 'zod';
 import {
+  CORE_CHANNELS,
   IPC_CHANNELS,
+  isCoreChannel,
   isIpcChannel,
   type CoreHealth,
   type IpcChannel,
@@ -10,6 +13,7 @@ import { openDatabase, SettingsRepository, type DatabaseHandle } from '@qevritho
 import { QevError, serveRpc, type MessageEndpoint, type QevLogger } from '@qevritho/shared';
 import { join } from 'node:path';
 import { JobQueue } from './job-queue.js';
+import { createVaultHandlers } from './vault-handlers.js';
 
 export type CoreHandler<C extends IpcChannel> = (request: IpcRequest<C>) => Promise<IpcResponse<C>>;
 export type CoreHandlers = { [C in IpcChannel]?: CoreHandler<C> };
@@ -67,6 +71,11 @@ export function startCore(options: CoreOptions): CoreService {
   });
   const settings = new SettingsRepository(database.db, now);
   const firstStartedAt = settings.getOrInit('app.first_started_at', () => startedAt);
+  // Main-only channels (not in IPC_CHANNELS, so the renderer cannot reach them through main).
+  const internal = createVaultHandlers(database.db, now) as Record<
+    string,
+    (req: unknown) => Promise<unknown>
+  >;
 
   const handlers: CoreHandlers = {
     'core.health': (): Promise<CoreHealth> =>
@@ -83,16 +92,23 @@ export function startCore(options: CoreOptions): CoreService {
   };
 
   const handle = async (channel: string, payload: unknown): Promise<unknown> => {
-    if (!isIpcChannel(channel))
+    let schema: { req: z.ZodType; res: z.ZodType };
+    let handler: ((req: unknown) => Promise<unknown>) | undefined;
+    if (isIpcChannel(channel)) {
+      schema = IPC_CHANNELS[channel];
+      handler = handlers[channel] as ((req: unknown) => Promise<unknown>) | undefined;
+    } else if (isCoreChannel(channel)) {
+      schema = CORE_CHANNELS[channel];
+      handler = internal[channel];
+    } else {
       throw new QevError('validation', 'Request rejected: unknown channel.');
-    const schema = IPC_CHANNELS[channel];
+    }
     const parsed = schema.req.safeParse(payload);
     if (!parsed.success) {
       throw new QevError('validation', 'Request rejected: invalid payload.', {
         details: parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
       });
     }
-    const handler = handlers[channel] as ((req: unknown) => Promise<unknown>) | undefined;
     if (handler === undefined) {
       throw new QevError('unavailable', 'Not implemented in the core service yet.');
     }
