@@ -11,7 +11,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnElectronCore } from './core-process.js';
 import { CoreSupervisor } from './core-supervisor.js';
+import { electronCipher } from './electron-cipher.js';
 import { createInvokeHandler, EVENT_CHANNEL, INVOKE_CHANNEL } from './ipc-gateway.js';
+import { SecretVault } from './secret-vault.js';
 import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
 import {
   APP_ENTRY_URL,
@@ -124,6 +126,9 @@ function hardenSession(): void {
   }
 }
 
+// Secrets are encrypted and decrypted only here in main; the core stores ciphertext (ADR-012).
+const vault = new SecretVault(electronCipher, core);
+
 function registerIpc(): void {
   const appInfo = (): Promise<AppInfo> =>
     Promise.resolve({
@@ -141,6 +146,9 @@ function registerIpc(): void {
     handlers: {
       'app.info': appInfo,
       'core.health': (request) => core.request('core.health', request) as Promise<CoreHealth>,
+      'secrets.set': (request) => vault.set(request),
+      'secrets.revoke': (request) => vault.revoke(request.secretId),
+      'secrets.list': () => vault.list(),
     },
     plannedIn: {
       'projects.list': 'work package 8',
@@ -149,8 +157,6 @@ function registerIpc(): void {
       'projects.delete': 'work package 8',
       'scope.get': 'work package 8',
       'scope.attest': 'work package 8',
-      'secrets.set': 'work package 6',
-      'secrets.revoke': 'work package 6',
       'providers.list': 'work package 9',
       'providers.configure': 'work package 9',
       'providers.test': 'work package 9',

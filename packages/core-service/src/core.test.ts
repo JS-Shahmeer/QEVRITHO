@@ -167,3 +167,50 @@ describe('core service storage', () => {
     }
   });
 });
+
+describe('core vault channels', () => {
+  it('stores, lists, hands back ciphertext to main, and revokes, with an audit trail', async () => {
+    const { client, core } = setup();
+    const ciphertext = Buffer.from('opaque-os-encrypted-bytes').toString('base64');
+    const ref = (await client.request('vault.store', {
+      name: 'anthropic',
+      scope: 'global',
+      kind: 'ai_api_key',
+      ciphertext,
+      hint: '…a9F2',
+    })) as { id: string };
+    await expect(client.request('vault.list', {})).resolves.toMatchObject([
+      { id: ref.id, name: 'anthropic', hint: '…a9F2' },
+    ]);
+    await expect(client.request('vault.ciphertext', { secretId: ref.id })).resolves.toEqual({
+      ciphertext,
+      kind: 'ai_api_key',
+    });
+    await expect(client.request('vault.revoke', { secretId: ref.id })).resolves.toEqual({
+      revoked: true,
+    });
+    await expect(client.request('vault.ciphertext', { secretId: ref.id })).rejects.toMatchObject({
+      kind: 'not_found',
+    });
+
+    const audit = core.database.sqlite
+      .prepare('select action, details_json from audit_log order by at')
+      .all() as { action: string; details_json: string }[];
+    expect(audit.map((a) => a.action)).toEqual(['secret.created', 'secret.revoked']);
+    expect(JSON.stringify(audit)).not.toContain(ciphertext);
+  });
+
+  it('rejects a plaintext value sent to the vault', async () => {
+    const { client } = setup();
+    await expect(
+      client.request('vault.store', {
+        name: 'k',
+        scope: 'global',
+        kind: 'token',
+        ciphertext: 'AAAA',
+        hint: '••••',
+        value: 'plain',
+      }),
+    ).rejects.toMatchObject({ kind: 'validation' });
+  });
+});

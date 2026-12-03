@@ -44,7 +44,23 @@ describe('validateIpcRequest', () => {
 
   it('never exposes a channel that reads secrets back', () => {
     const secretChannels = Object.keys(IPC_CHANNELS).filter((c) => c.startsWith('secrets.'));
-    expect(secretChannels.sort()).toEqual(['secrets.revoke', 'secrets.set']);
+    expect(secretChannels.sort()).toEqual(['secrets.list', 'secrets.revoke', 'secrets.set']);
+    // Listing returns metadata only: the summary schema is strict and has no value field.
+    const listed = IPC_CHANNELS['secrets.list'].res.safeParse({
+      vault: { available: true, strong: true },
+      secrets: [
+        {
+          id: '01J00000000000000000000001',
+          name: 'k',
+          hint: '…abcd',
+          createdAt: 1,
+          scope: 'global',
+          kind: 'token',
+          value: 'leak',
+        },
+      ],
+    });
+    expect(listed.success).toBe(false);
   });
 });
 

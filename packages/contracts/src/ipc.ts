@@ -70,6 +70,29 @@ export const SecretRef = z.object({
 });
 export type SecretRef = z.infer<typeof SecretRef>;
 
+export const SecretKind = SecretSetInput.shape.kind;
+export const SecretScope = SecretSetInput.shape.scope;
+export type SecretKind = z.infer<typeof SecretKind>;
+export type SecretScope = z.infer<typeof SecretScope>;
+
+/** What the UI may know about a stored secret: metadata only, never the value. */
+export const SecretSummary = SecretRef.extend({
+  scope: SecretScope,
+  scopeId: Id.optional(),
+  kind: SecretKind,
+  rotatedAt: Timestamp.optional(),
+  lastUsedAt: Timestamp.optional(),
+}).strict();
+export type SecretSummary = z.infer<typeof SecretSummary>;
+
+export const VaultStatus = z.object({
+  /** False when the OS cannot encrypt (e.g. Linux without a keyring); secrets cannot be saved. */
+  available: z.boolean(),
+  /** False when encryption works but is weak (Linux plain-text fallback). The UI warns. */
+  strong: z.boolean(),
+});
+export type VaultStatus = z.infer<typeof VaultStatus>;
+
 export const AppInfo = z.object({
   appVersion: z.string(),
   electronVersion: z.string(),
@@ -108,6 +131,7 @@ export const IPC_CHANNELS = {
 
   'secrets.set': channel(SecretSetInput, SecretRef),
   'secrets.revoke': channel(z.object({ secretId: Id }), z.object({ revoked: z.literal(true) })),
+  'secrets.list': channel(Empty, z.object({ vault: VaultStatus, secrets: z.array(SecretSummary) })),
 
   'providers.list': channel(Empty, z.array(AiProvider)),
   'providers.configure': channel(

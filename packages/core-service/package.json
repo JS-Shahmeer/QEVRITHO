@@ -20,6 +20,7 @@
   "dependencies": {
     "@qevritho/contracts": "workspace:*",
     "@qevritho/database": "workspace:*",
-    "@qevritho/shared": "workspace:*"
+    "@qevritho/shared": "workspace:*",
+    "zod": "4.6.7"
   }
 }

@@ -1,5 +1,6 @@
 import type { AppInfo } from '@qevritho/contracts';
 import { useEffect, useState } from 'react';
+import { SecretsCard } from './SecretsCard.js';
 import { useCoreStatus, type CoreView } from './use-core-status.js';
 
 type State =
@@ -141,6 +142,7 @@ export function App() {
           )}
         </section>
         <CoreCard core={core} />
+        <SecretsCard />
       </main>
     </div>
   );
