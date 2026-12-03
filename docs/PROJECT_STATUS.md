@@ -1,6 +1,6 @@
 # QEVRITHO — Project Status
 
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 ## Current phase
 
@@ -13,8 +13,9 @@ Last updated: 2026-12-01
 | 3. Hardened Electron shell | **Done** (PR #3, merged 2026-12-01) |
 | 4. Core service & RPC | **Done** (PR #4, merged 2026-12-02) |
 | 5. Database | **Done** (PR #5, merged 2026-12-02) |
-| 6. Secret vault | **In review** (pull request open) |
-| 7–18 | Not started |
+| 6. Secret vault | **Done** (PR #6, merged 2026-12-03) |
+| 7. UI foundation (dark) | **In review** (pull request open) |
+| 8–18 | Not started |
 
 ## Completed
 
@@ -31,13 +32,13 @@ Last updated: 2026-12-01
 | `tools/repo-checks` | Package conventions, Windows path-length guard, forbidden secret files; 9 unit tests |
 | `packages/contracts` | Entities, run lifecycle and budgets, findings and evidence, Scenario DSL v1, AI provider and engine contracts, IPC channel allowlist; 44 unit tests |
 | `packages/shared` | Redactor, redacting logger, error and Result types, ULIDs, cross-platform process-tree kill, typed RPC client/server over message ports; 35 tests incl. planted-secret and real process-tree tests |
-| `apps/desktop` | Hardened Electron 45 shell: `app://` protocol with traversal guard, strict CSP, sandboxed preload exposing only `invoke`/`subscribe`, validated single-channel IPC gateway, navigation/permission/window guards, Electron fuses for packaged builds. Only `app.info`, `core.health` and `secrets.*` are wired; secret vault in main encrypts with Electron safeStorage (DPAPI on Windows) and only ciphertext reaches the core; write-only Secrets card; other channels answer "not implemented yet". Core supervisor restarts a crashed core with backoff and gives up after repeated crashes; UI shows a crash/recovery banner. 35 unit tests + 15 end-to-end tests that launch the real app |
+| `apps/desktop` | Hardened Electron 45 shell: `app://` protocol with traversal guard, strict CSP, sandboxed preload exposing only `invoke`/`subscribe`, validated single-channel IPC gateway, navigation/permission/window guards, Electron fuses for packaged builds. Only `app.info`, `core.health` and `secrets.*` are wired; secret vault in main encrypts with Electron safeStorage (DPAPI on Windows) and only ciphertext reaches the core; other channels answer "not implemented yet". Core supervisor restarts a crashed core with backoff and gives up after repeated crashes. **UI foundation:** dark design tokens mapped into Tailwind 4, locally bundled Inter and JetBrains Mono, Radix-based components, app shell (collapsible sidebar with the 9 Milestone 1 screens, top bar with core status, Ctrl+K command palette), hash router with per-screen error boundaries, TanStack Query for bridge data and Zustand for UI state, explicit empty/loading/error/unavailable/not-implemented states, `/dev/ui` component gallery in development builds only. Every screen reads its real channel and says which work package delivers what isn't built. 96 unit tests (incl. 55 token contrast checks) + 26 end-to-end tests that launch the real app |
 | `packages/core-service` | Core service for the `utilityProcess`: re-validates every request and response, `core.health` (incl. database version), opens the database at start-up, job queue skeleton with cancellation and graceful shutdown; 16 tests |
 | `packages/database` | SQLite via Drizzle + better-sqlite3: all 29 milestone 1 tables, embedded migrations with backup-before-migrate (last 5 kept), settings, audit and secrets repositories; 16 tests. End-to-end test proves data survives an app restart |
 
 ## Pending
 
-- Phase 1 work packages 7–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
+- Phase 1 work packages 8–18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
 
 ## Open questions for the owner
 
@@ -50,10 +51,10 @@ None.
 
 ## Known gaps
 
-- If the database cannot be opened (for example it was written by a newer QEVRITHO), the core exits, the supervisor retries, then the UI shows "could not be restarted". A dedicated recovery screen comes with the UI foundation (work package 7).
+- If the database cannot be opened (for example it was written by a newer QEVRITHO), the core exits, the supervisor retries, then the UI shows "could not be restarted" without the reason. Passing the reason to a recovery screen is moved to first-run checks (work package 17), because the core status event doesn't carry it yet.
+- The project switcher in the top bar is a disabled placeholder until projects exist (work package 8). The command palette only navigates between screens; actions join it as features land.
 - Packaged-app check of the native SQLite binary happens with the installer (work package 17); the ASAR unpack rule is already in place.
-
-- The renderer bundle (about 570 kB) is production React but not minified, which electron-vite does by default. Loading is local, so this is acceptable for now; bundle budgets come with the UI foundation (work package 7).
+- The renderer bundle is minified (about 460 kB of JavaScript). No size budget is enforced in CI yet.
 
 ## Technical limitations (documented in advance)
 
@@ -69,4 +70,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Work package 7: UI foundation (dark design system, app shell, navigation).
+Work package 8: projects, environments and scope (create/edit/delete, scope allowlist, authorization attestation).

@@ -56,8 +56,11 @@ test.afterAll(async () => {
   await app.close();
 });
 
+// Routes live in the URL fragment (hash router), so only the document part must stay fixed.
+const APP_URL = /^app:\/\/qevritho\/index\.html(#.*)?$/;
+
 test('loads the UI from the app:// protocol, not file:// or http', () => {
-  expect(page.url()).toBe('app://qevritho/index.html');
+  expect(page.url()).toMatch(APP_URL);
 });
 
 test('shows app info obtained through the secure bridge', async () => {
@@ -125,7 +128,7 @@ test('blocks navigation away from the app', async () => {
       'https://example.com/';
   });
   await page.waitForTimeout(500);
-  expect(page.url()).toBe('app://qevritho/index.html');
+  expect(page.url()).toMatch(APP_URL);
 });
 
 test('blocks path traversal through the app protocol', async () => {

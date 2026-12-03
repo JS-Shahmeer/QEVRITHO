@@ -25,10 +25,11 @@ Defined as CSS variables on `:root[data-theme="dark"]` and mapped into Tailwind.
 | `--border-strong` | `#354052` | Focused inputs, selected rows |
 | `--text` | `#E7EAF0` | Primary text |
 | `--text-muted` | `#9AA4B5` | Secondary text |
-| `--text-faint` | `#6B7486` | Hints, timestamps |
+| `--text-faint` | `#828B9E` | Hints, timestamps (lightened from `#6B7486`, which was 4.1:1 on `--bg`, to pass AA) |
 | `--accent` | `#4C8DFF` | Brand accent: primary buttons, links, focus ring |
 | `--accent-hover` | `#6AA2FF` | Hover |
 | `--accent-subtle` | `#4C8DFF1F` | Selected nav item, accent backgrounds |
+| `--accent-contrast` | `#0B0E14` | Text on accent-filled buttons (white on accent is only 3.2:1) |
 | `--agent` | `#2EC4B6` | Agent activity: live indicator, current action |
 | `--success` | `#3CCB7F` | Passed |
 | `--warning` | `#F2B84B` | Warnings, awaiting approval |
@@ -36,7 +37,7 @@ Defined as CSS variables on `:root[data-theme="dark"]` and mapped into Tailwind.
 
 Severity scale (findings): Critical `#F0525F` · High `#F58A4B` · Medium `#F2B84B` · Low `#4C8DFF` · Info `#8A94A6`. Confidence uses shape + label, not only color: confirmed ●, likely ◐, suspected ○.
 
-All text/background pairs target WCAG 2.2 AA contrast (≥ 4.5:1 for body text); verified with an automated contrast check in the UI test suite. A light theme follows the same tokens in a later phase.
+All text/background pairs target WCAG 2.2 AA contrast (≥ 4.5:1 for body text); verified by `apps/desktop/src/design-tokens.test.ts`, which reads `tokens.css` and fails CI on any pair below 4.5:1. A light theme follows the same tokens in a later phase.
 
 ## 3. Typography
 
