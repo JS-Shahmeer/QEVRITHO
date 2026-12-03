@@ -56,7 +56,9 @@ describe('embedded migrations', () => {
   });
 });
 
-describe('openDatabase', () => {
+// These tests use real files (WAL, fsync, VACUUM INTO backups). Windows CI disks vary a lot: the
+// backup test took 0.5 s on one run and 11 s on another, so the 5 s default timeout is too tight.
+describe('openDatabase', { timeout: 30_000 }, () => {
   it('creates every milestone 1 table with the columns the schema declares', () => {
     const { sqlite, schemaVersion } = open({ path: ':memory:' });
     expect(schemaVersion).toBe(MIGRATIONS.length);
