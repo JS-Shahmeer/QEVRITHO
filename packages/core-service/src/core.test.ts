@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger, createRpcClient, QevError, type MessageEndpoint } from '@qevritho/shared';
@@ -7,6 +7,7 @@ import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startCore, type CoreHandlers } from './core.js';
 
+const ULID = '01J00000000000000000000099';
 const openPorts: MessagePort[] = [];
 const silent = createLogger({
   name: 'test',
@@ -82,7 +83,7 @@ describe('core service', () => {
 
   it('reports known-but-unimplemented channels as unavailable', async () => {
     const { client } = setup();
-    await expect(client.request('projects.list', {})).rejects.toMatchObject({
+    await expect(client.request('findings.list', { projectId: ULID })).rejects.toMatchObject({
       kind: 'unavailable',
     });
   });
@@ -212,5 +213,113 @@ describe('core vault channels', () => {
         value: 'plain',
       }),
     ).rejects.toMatchObject({ kind: 'validation' });
+  });
+});
+
+describe('core project channels', () => {
+  const create = (client: ReturnType<typeof setup>['client'], name: string, baseUrl: string) =>
+    client.request('projects.create', {
+      name,
+      environment: { name: 'Staging', kind: 'staging', baseUrl },
+    }) as Promise<{ project: { id: string }; environment: { id: string } }>;
+
+  it('refuses to start a run until the scope is attested', async () => {
+    const { client } = setup();
+    const { project, environment } = await create(client, 'Shop', 'https://shop.example.com');
+    const start = { projectId: project.id, environmentId: environment.id, mode: 'autonomous' };
+    await expect(client.request('runs.start', start)).rejects.toMatchObject({
+      kind: 'permission_denied',
+    });
+    await client.request('scope.attest', {
+      environmentId: environment.id,
+      allowedOrigins: ['https://shop.example.com'],
+      confirmAuthorized: true,
+    });
+    // Past the gate; the run engine itself is work package 13.
+    await expect(client.request('runs.start', start)).rejects.toMatchObject({
+      kind: 'unavailable',
+      message: 'Not implemented yet (planned in work package 13).',
+    });
+  });
+
+  it('rejects an attestation without the explicit confirmation', async () => {
+    const { client } = setup();
+    const { environment } = await create(client, 'Shop', 'https://shop.example.com');
+    await expect(
+      client.request('scope.attest', {
+        environmentId: environment.id,
+        allowedOrigins: ['https://shop.example.com'],
+        confirmAuthorized: false,
+      }),
+    ).rejects.toMatchObject({ kind: 'validation' });
+  });
+
+  it('links a test login to vault secrets, revoking them when it is deleted', async () => {
+    const { client, core } = setup();
+    const { environment } = await create(client, 'Shop', 'https://shop.example.com');
+    const store = (name: string, kind: string) =>
+      client.request('vault.store', {
+        name,
+        scope: 'environment',
+        scopeId: environment.id,
+        kind,
+        ciphertext: Buffer.from(`enc-${name}`).toString('base64'),
+        hint: '••••',
+      }) as Promise<{ id: string }>;
+    const user = await store('cred.u', 'target_username');
+    const pass = await store('cred.p', 'target_password');
+    const credentialId = '01J00000000000000000000001';
+    await expect(
+      client.request('credentials.link', {
+        credentialId,
+        environmentId: environment.id,
+        label: 'Admin',
+        usernameSecretId: user.id,
+        passwordSecretId: pass.id,
+      }),
+    ).resolves.toMatchObject({ id: credentialId, label: 'Admin', usable: true });
+    await client.request('credentials.delete', { credentialId });
+    await expect(client.request('vault.ciphertext', { secretId: pass.id })).rejects.toMatchObject({
+      kind: 'not_found',
+    });
+    const actions = (
+      core.database.sqlite.prepare('select action from audit_log order by at').all() as {
+        action: string;
+      }[]
+    ).map((a) => a.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['project.created', 'credential.saved', 'credential.deleted']),
+    );
+  });
+
+  it('deletes the project folder with the project, and only that folder', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'qev-core-projects-'));
+    try {
+      const { port1, port2 } = new MessageChannel();
+      const core = startCore({
+        endpoint: endpoint(port2),
+        logger: silent,
+        version: 't',
+        onExit: () => undefined,
+        dataDir,
+      });
+      const client = createRpcClient(endpoint(port1));
+      const a = await create(client, 'A', 'https://a.example.com');
+      const b = await create(client, 'B', 'https://b.example.com');
+      for (const id of [a.project.id, b.project.id]) {
+        mkdirSync(join(dataDir, 'projects', id), { recursive: true });
+        writeFileSync(join(dataDir, 'projects', id, 'evidence.bin'), 'x');
+      }
+      await expect(
+        client.request('projects.delete', { projectId: a.project.id, confirmName: 'B' }),
+      ).rejects.toMatchObject({ kind: 'validation' });
+      await client.request('projects.delete', { projectId: a.project.id, confirmName: 'A' });
+      expect(existsSync(join(dataDir, 'projects', a.project.id))).toBe(false);
+      expect(existsSync(join(dataDir, 'projects', b.project.id, 'evidence.bin'))).toBe(true);
+      await expect(client.request('projects.list', {})).resolves.toMatchObject([{ name: 'B' }]);
+      await core.shutdown();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });

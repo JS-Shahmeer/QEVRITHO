@@ -11,11 +11,18 @@ import { Id, RiskClass, Timestamp } from './common.js';
 import { CoreHealth } from './rpc.js';
 import { Finding, FindingStatus } from './finding.js';
 import {
+  CredentialSummary,
   Environment,
+  EnvironmentAddInput,
+  EnvironmentDetail,
+  EnvironmentUpdateInput,
   Project,
   ProjectCreateInput,
+  ProjectSummary,
+  ProjectUpdateInput,
   ScopeAttestationInput,
   TargetScope,
+  TestLoginSetInput,
 } from './project.js';
 import { RunControlAction, RunStartInput, RunState, TestRun } from './run.js';
 
@@ -112,10 +119,10 @@ export const IPC_CHANNELS = {
   'app.info': channel(Empty, AppInfo),
   'core.health': channel(Empty, CoreHealth),
 
-  'projects.list': channel(Empty, z.array(Project)),
+  'projects.list': channel(Empty, z.array(ProjectSummary)),
   'projects.get': channel(
     z.object({ projectId: Id }),
-    z.object({ project: Project, environments: z.array(Environment) }),
+    z.object({ project: Project, environments: z.array(EnvironmentDetail) }),
   ),
   'projects.create': channel(
     ProjectCreateInput,
@@ -123,6 +130,21 @@ export const IPC_CHANNELS = {
   ),
   'projects.delete': channel(
     z.object({ projectId: Id, confirmName: z.string() }),
+    z.object({ deleted: z.literal(true) }),
+  ),
+  'projects.update': channel(ProjectUpdateInput, Project),
+
+  'environments.create': channel(EnvironmentAddInput, Environment),
+  'environments.update': channel(EnvironmentUpdateInput, Environment),
+  'environments.delete': channel(
+    z.object({ environmentId: Id, confirmName: z.string() }),
+    z.object({ deleted: z.literal(true) }),
+  ),
+
+  /** Test logins: main stores the username and password in the vault, the core keeps references. */
+  'credentials.set': channel(TestLoginSetInput, CredentialSummary),
+  'credentials.delete': channel(
+    z.object({ credentialId: Id }),
     z.object({ deleted: z.literal(true) }),
   ),
 
@@ -168,6 +190,8 @@ export const IPC_CHANNELS = {
 export type IpcChannel = keyof typeof IPC_CHANNELS;
 export type IpcRequest<C extends IpcChannel> = z.input<(typeof IPC_CHANNELS)[C]['req']>;
 export type IpcResponse<C extends IpcChannel> = z.output<(typeof IPC_CHANNELS)[C]['res']>;
+/** A request after validation (defaults applied), as handlers receive it. */
+export type IpcParsedRequest<C extends IpcChannel> = z.output<(typeof IPC_CHANNELS)[C]['req']>;
 
 export function isIpcChannel(name: unknown): name is IpcChannel {
   return typeof name === 'string' && Object.prototype.hasOwnProperty.call(IPC_CHANNELS, name);

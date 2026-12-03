@@ -9,7 +9,10 @@ export type InternalHandlers = {
  * Core side of the secret vault. Only ciphertext crosses into this process; every change is audited
  * with metadata only (name, kind, scope), never the value.
  */
-export function createVaultHandlers(db: Db, now: () => number): InternalHandlers {
+export function createVaultHandlers(
+  db: Db,
+  now: () => number,
+): Omit<InternalHandlers, 'credentials.link'> {
   const repo = new SecretsRepository(db, now);
   const audit = new AuditRepository(db, undefined, now);
 

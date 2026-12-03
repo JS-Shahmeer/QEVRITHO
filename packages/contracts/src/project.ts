@@ -95,3 +95,67 @@ export const ScopeAttestationInput = z.object({
   confirmAuthorized: z.literal(true),
 });
 export type ScopeAttestationInput = z.infer<typeof ScopeAttestationInput>;
+
+/** The exact statement the user confirms; stored with the scope so the record shows what was agreed. */
+export const AUTHORIZATION_STATEMENT =
+  'I own this website or have written permission from its owner to test it, within the origins listed. I understand QEVRITHO will visit and interact with these pages automatically.';
+
+export const ProjectUpdateInput = z
+  .object({
+    projectId: Id,
+    name: DisplayName.optional(),
+    description: z.string().max(2000).optional(),
+    projectType: ProjectType.optional(),
+    platformProfile: PlatformProfile.optional(),
+  })
+  .strict();
+export type ProjectUpdateInput = z.infer<typeof ProjectUpdateInput>;
+
+export const EnvironmentAddInput = EnvironmentCreateInput.extend({ projectId: Id }).strict();
+export type EnvironmentAddInput = z.infer<typeof EnvironmentAddInput>;
+
+export const EnvironmentUpdateInput = z
+  .object({
+    environmentId: Id,
+    name: DisplayName.optional(),
+    kind: EnvironmentKind.optional(),
+    baseUrl: HttpUrl.optional(),
+  })
+  .strict();
+export type EnvironmentUpdateInput = z.infer<typeof EnvironmentUpdateInput>;
+
+/** A saved test login. Only metadata: the username and password live in the secret vault. */
+export const CredentialSummary = z
+  .object({
+    id: Id,
+    environmentId: Id,
+    label: z.string(),
+    /** False once either secret has been revoked; the login can't be used until it's saved again. */
+    usable: z.boolean(),
+    createdAt: Timestamp,
+  })
+  .strict();
+export type CredentialSummary = z.infer<typeof CredentialSummary>;
+
+export const TestLoginSetInput = z
+  .object({
+    environmentId: Id,
+    label: z.string().trim().min(1).max(60),
+    username: z.string().min(1).max(256),
+    password: z.string().min(1).max(1024),
+  })
+  .strict();
+export type TestLoginSetInput = z.infer<typeof TestLoginSetInput>;
+
+export const EnvironmentDetail = Environment.extend({
+  scope: TargetScope.nullable(),
+  credentials: z.array(CredentialSummary),
+});
+export type EnvironmentDetail = z.infer<typeof EnvironmentDetail>;
+
+export const ProjectSummary = Project.extend({
+  environmentCount: z.number().int().nonnegative(),
+  /** Environments whose scope the user has attested; runs can only start in these. */
+  authorizedEnvironmentCount: z.number().int().nonnegative(),
+});
+export type ProjectSummary = z.infer<typeof ProjectSummary>;

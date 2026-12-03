@@ -7,12 +7,14 @@ import { DiagnosticsPage } from './pages/diagnostics';
 import { ModelsPage } from './pages/models';
 import { AgentPage, FindingsPage, ReportsPage, RunsPage } from './pages/needs-project';
 import { NotFoundPage } from './pages/not-found';
+import { ProjectDetailPage } from './pages/project-detail';
 import { ProjectsPage } from './pages/projects';
 import { SettingsPage } from './pages/settings';
 
 const pages: RouteObject[] = [
   { index: true, element: <DashboardPage /> },
   { path: 'projects', element: <ProjectsPage /> },
+  { path: 'projects/:projectId', element: <ProjectDetailPage /> },
   { path: 'agent', element: <AgentPage /> },
   { path: 'runs', element: <RunsPage /> },
   { path: 'findings', element: <FindingsPage /> },

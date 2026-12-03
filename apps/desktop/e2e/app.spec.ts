@@ -116,7 +116,7 @@ test('rejects a schema-invalid payload on a real channel', async () => {
 });
 
 test('reports unimplemented channels honestly', async () => {
-  const result = await rawInvoke('projects.list', {});
+  const result = await rawInvoke('runs.list', { projectId: '01J00000000000000000000099' });
   expect(result.ok).toBe(false);
   expect(result.error?.kind).toBe('unavailable');
   expect(result.error?.message).toMatch(/^Not implemented yet/);

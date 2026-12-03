@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id } from './common.js';
+import { CredentialSummary } from './project.js';
 import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } from './ipc.js';
 
 /**
@@ -34,6 +35,19 @@ export const CORE_CHANNELS = {
   'vault.ciphertext': {
     req: z.object({ secretId: Id }).strict(),
     res: z.object({ ciphertext: Ciphertext, kind: SecretKind }),
+  },
+  /** Links a test login to the two vault secrets main just stored for it. */
+  'credentials.link': {
+    req: z
+      .object({
+        credentialId: Id,
+        environmentId: Id,
+        label: z.string().trim().min(1).max(60),
+        usernameSecretId: Id,
+        passwordSecretId: Id,
+      })
+      .strict(),
+    res: CredentialSummary,
   },
 } as const;
 
