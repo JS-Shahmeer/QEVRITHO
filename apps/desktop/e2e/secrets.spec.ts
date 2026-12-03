@@ -69,7 +69,13 @@ test.afterAll(async () => {
   await app.close().catch(() => undefined);
 });
 
+async function openSettings(): Promise<void> {
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+}
+
 test('saving a key through the UI never echoes the value back', async () => {
+  await openSettings();
   if (isLinux) await expect(page.getByTestId('vault-weak')).toBeVisible();
   else await expect(page.getByTestId('vault-weak')).toHaveCount(0);
   await page.getByLabel('Name', { exact: true }).fill('anthropic');
@@ -109,8 +115,9 @@ test('the plaintext is nowhere on disk once the app has closed', async () => {
 });
 
 test('the saved key survives a restart and can be revoked', async () => {
+  await openSettings();
   await expect(page.getByTestId('secret-list')).toContainText('anthropic');
   await page.getByRole('button', { name: 'Revoke anthropic' }).click();
   await expect(page.getByText('Revoked "anthropic"')).toBeVisible();
-  await expect(page.getByText('No secrets saved yet.')).toBeVisible();
+  await expect(page.getByText('No secrets saved yet')).toBeVisible();
 });

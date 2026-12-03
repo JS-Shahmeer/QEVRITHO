@@ -1,0 +1,29 @@
+/* Design tokens (docs/DESIGN_SYSTEM.md §2). Dark theme is the default; light follows later. */
+:root[data-theme='dark'] {
+  --bg: #0b0e14;
+  --surface-1: #11151d;
+  --surface-2: #171c26;
+  --surface-3: #1e2430;
+  --border: #262d3a;
+  --border-strong: #354052;
+  --text: #e7eaf0;
+  --text-muted: #9aa4b5;
+  /* Lightened from #6b7486 so hints pass WCAG AA (≥ 4.5:1) on every surface. */
+  --text-faint: #828b9e;
+  --accent: #4c8dff;
+  --accent-hover: #6aa2ff;
+  --accent-subtle: #4c8dff1f;
+  /* Text on accent-filled controls: white fails AA (3.2:1), the app background passes (6.0:1). */
+  --accent-contrast: #0b0e14;
+  --agent: #2ec4b6;
+  --success: #3ccb7f;
+  --warning: #f2b84b;
+  --danger: #f0525f;
+  --severity-critical: #f0525f;
+  --severity-high: #f58a4b;
+  --severity-medium: #f2b84b;
+  --severity-low: #4c8dff;
+  --severity-info: #8a94a6;
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 45%);
+  color-scheme: dark;
+}
