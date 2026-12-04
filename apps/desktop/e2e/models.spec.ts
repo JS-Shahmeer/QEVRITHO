@@ -138,8 +138,9 @@ test.beforeAll(async () => {
   await page.getByRole('navigation').getByRole('link', { name: 'AI Models' }).click();
 });
 
+let closed = false;
 test.afterAll(async () => {
-  await app.close();
+  if (!closed) await app.close();
   await new Promise((resolve) => server.close(resolve));
 });
 
@@ -193,7 +194,10 @@ test('a model can be chosen per role', async () => {
   await expect(page.getByLabel('Effort for Reporter')).toHaveValue('low');
 });
 
-test('the API key is never written to disk in plain text', () => {
+test('the API key is never written to disk in plain text', async () => {
+  // Closed first: Windows locks the database files while the app runs.
+  await app.close();
+  closed = true;
   expect(filesContaining(userDataDir, GOOD_KEY)).toEqual([]);
   expect(filesContaining(userDataDir, BAD_KEY)).toEqual([]);
 });
