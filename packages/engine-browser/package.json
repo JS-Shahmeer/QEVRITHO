@@ -1,0 +1,28 @@
+{
+  "name": "@qevritho/engine-browser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser testing engine on Playwright: Edge or on-demand Chromium, page model with element refs, actions, collectors and evidence",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": "./dist/worker.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@qevritho/contracts": "workspace:*",
+    "@qevritho/engine-sdk": "workspace:*",
+    "@qevritho/shared": "workspace:*",
+    "playwright-core": "1.65.1",
+    "zod": "4.6.7"
+  }
+}

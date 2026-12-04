@@ -1,6 +1,12 @@
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { isProcessAlive, killProcessTree, treeSpawnOptions, waitForExit } from './process.js';
+import {
+  isProcessAlive,
+  killProcessTree,
+  listDescendants,
+  treeSpawnOptions,
+  waitForExit,
+} from './process.js';
 
 /**
  * Spawns: worker (tree root) -> grandchild. The worker prints the grandchild PID, then idles.
@@ -44,6 +50,15 @@ describe('process tree management', () => {
 
     expect(result.exited).toBe(true);
     expect(await waitForExit(grandchildPid, 10_000)).toBe(true);
+  }, 30_000);
+
+  it('lists every descendant of a process', async () => {
+    const { rootPid, grandchildPid } = await spawnTree();
+    expect(await listDescendants(rootPid)).toContain(grandchildPid);
+    expect(await listDescendants(grandchildPid)).toEqual([]);
+    await killProcessTree(rootPid, { graceMs: 2000 });
+    expect(await waitForExit(grandchildPid, 10_000)).toBe(true);
+    expect(await listDescendants(rootPid)).toEqual([]);
   }, 30_000);
 
   it('is a no-op for a process that has already exited', async () => {

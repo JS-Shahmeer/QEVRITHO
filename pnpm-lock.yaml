@@ -164,6 +164,36 @@ importers:
         specifier: 0.31.11
         version: 0.31.11
 
+  packages/engine-browser:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@qevritho/engine-sdk':
+        specifier: workspace:*
+        version: link:../engine-sdk
+      '@qevritho/shared':
+        specifier: workspace:*
+        version: link:../shared
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/engine-sdk:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@qevritho/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/shared:
     dependencies:
       '@qevritho/contracts':

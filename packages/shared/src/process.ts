@@ -118,3 +118,80 @@ export async function killProcessTree(
   if (exitedGracefully) return { exited: true, forced: false };
   return { exited: await waitForExit(pid, 5000), forced: true };
 }
+
+/** PID → parent PID for every process this user can see. */
+async function processTable(): Promise<Map<number, number>> {
+  const table = new Map<number, number>();
+  if (process.platform === 'win32') {
+    const json = await new Promise<string>((resolve) => {
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress',
+        ],
+        { windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+        (_error, stdout) => {
+          resolve(stdout);
+        },
+      );
+    });
+    try {
+      const rows = JSON.parse(json) as { ProcessId: number; ParentProcessId: number }[];
+      for (const row of rows) table.set(row.ProcessId, row.ParentProcessId);
+    } catch {
+      // No output: return what we have (nothing).
+    }
+    return table;
+  }
+  if (process.platform === 'linux') {
+    const { readdirSync } = await import('node:fs');
+    for (const entry of readdirSync('/proc')) {
+      const pid = Number(entry);
+      if (!Number.isInteger(pid)) continue;
+      try {
+        const stat = readFileSync(`/proc/${entry}/stat`, 'utf8');
+        const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+        table.set(pid, Number(fields[1]));
+      } catch {
+        // Exited while reading.
+      }
+    }
+    return table;
+  }
+  const out = await new Promise<string>((resolve) => {
+    execFile('ps', ['-A', '-o', 'pid=,ppid='], (_error, stdout) => {
+      resolve(stdout);
+    });
+  });
+  for (const line of out.split('\n')) {
+    const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+    if (pid !== undefined && ppid !== undefined && Number.isInteger(pid)) table.set(pid, ppid);
+  }
+  return table;
+}
+
+/**
+ * Every live descendant of `pid` (children, grandchildren, …). Used to prove that cancelling a worker
+ * leaves no orphan browser processes, and to sweep any that escaped their process group.
+ */
+export async function listDescendants(pid: number): Promise<number[]> {
+  const table = await processTable();
+  const children = new Map<number, number[]>();
+  for (const [child, parent] of table) {
+    const list = children.get(parent) ?? [];
+    list.push(child);
+    children.set(parent, list);
+  }
+  const found: number[] = [];
+  const queue = [...(children.get(pid) ?? [])];
+  while (queue.length > 0) {
+    const next = queue.shift();
+    if (next === undefined || found.includes(next)) continue;
+    found.push(next);
+    queue.push(...(children.get(next) ?? []));
+  }
+  return found.filter((p) => isProcessAlive(p));
+}

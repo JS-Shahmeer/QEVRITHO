@@ -74,7 +74,7 @@ test('unbuilt features say so and name the work package', async () => {
   const nav = page.getByRole('navigation');
   await nav.getByRole('link', { name: 'Diagnostics' }).click();
   await expect(page.locator('[data-state="not-implemented"]')).toContainText(
-    'planned in work packages 10 and 17',
+    'planned in work package 17',
   );
 
   // Screens that need a project say so while there are none.
