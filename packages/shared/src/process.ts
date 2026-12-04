@@ -124,7 +124,7 @@ async function processTable(): Promise<Map<number, number>> {
   const table = new Map<number, number>();
   if (process.platform === 'win32') {
     const json = await new Promise<string>((resolve) => {
-      execFile(
+      const child = execFile(
         'powershell.exe',
         [
           '-NoProfile',
@@ -132,11 +132,13 @@ async function processTable(): Promise<Map<number, number>> {
           '-Command',
           'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress',
         ],
-        { windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+        { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 30_000 },
         (_error, stdout) => {
           resolve(stdout);
         },
       );
+      // PowerShell waits for stdin to close when it is a pipe, even with -Command.
+      child.stdin?.end();
     });
     try {
       const rows = JSON.parse(json) as { ProcessId: number; ParentProcessId: number }[];

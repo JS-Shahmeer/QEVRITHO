@@ -59,7 +59,7 @@ describe('process tree management', () => {
     await killProcessTree(rootPid, { graceMs: 2000 });
     expect(await waitForExit(grandchildPid, 10_000)).toBe(true);
     expect(await listDescendants(rootPid)).toEqual([]);
-  }, 30_000);
+  }, 90_000);
 
   it('is a no-op for a process that has already exited', async () => {
     const child = spawn(process.execPath, ['-e', ''], treeSpawnOptions());
