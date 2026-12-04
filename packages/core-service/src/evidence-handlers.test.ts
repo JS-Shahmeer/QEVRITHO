@@ -1,4 +1,4 @@
-import type { Evidence, ProjectSummary, TestRun } from '@qevritho/contracts';
+import type { Approval, Evidence, ProjectSummary, TestRun } from '@qevritho/contracts';
 import { createLogger, createRpcClient, type MessageEndpoint } from '@qevritho/shared';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -70,12 +70,16 @@ async function sampleCore() {
     project = list.find((p) => p.name === SAMPLE_PROJECT_NAME);
     const runs =
       project === undefined ? [] : await request<TestRun[]>('runs.list', { projectId: project.id });
-    if (runs[0]?.state !== 'completed') project = undefined;
+    // The sample is complete once the second run (waiting for an approval) exists.
+    if (runs.length < 2) project = undefined;
     if (project === undefined) await new Promise((resolve) => setTimeout(resolve, 50));
   }
   if (project === undefined) throw new Error('sample evidence was not created');
-  const [run] = await request<TestRun[]>('runs.list', { projectId: project.id });
-  return { dataDir, request, project, run: run as TestRun };
+  const runs = await request<TestRun[]>('runs.list', { projectId: project.id });
+  const run = runs.find((r) => r.state === 'completed');
+  const waiting = runs.find((r) => r.state === 'awaiting_approval');
+  if (run === undefined || waiting === undefined) throw new Error('sample runs are missing');
+  return { dataDir, request, project, run, waiting };
 }
 
 describe('evidence handlers', () => {
@@ -137,5 +141,17 @@ describe('evidence handlers', () => {
     const { request } = await sampleCore();
     const list = await request<ProjectSummary[]>('projects.list', {});
     expect(list.filter((p) => p.name === SAMPLE_PROJECT_NAME)).toHaveLength(1);
+  });
+
+  it('has a run waiting on an approval that the safety rules raised', async () => {
+    const { request, waiting } = await sampleCore();
+    const [approval] = await request<Approval[]>('approvals.list', { runId: waiting.id });
+    expect(approval).toMatchObject({
+      kind: 'action',
+      risk: 'destructive',
+      status: 'pending',
+      summary: 'Click the button "Remove from cart"',
+    });
+    expect(approval?.reasons.join('\n')).toMatch(/Needs your approval[\s\S]*"remove"/);
   });
 });

@@ -131,6 +131,19 @@ test('the evidence protocol refuses anything but a known evidence id', async () 
   expect(fetched).toBe('blocked');
 });
 
+test('a run waiting on the safety rules can be approved or rejected once', async () => {
+  await page.getByRole('link', { name: 'Back to the project' }).click();
+  await page.getByRole('link', { name: /Remove the T-shirt from the cart/ }).click();
+  const approvals = page.getByRole('region', { name: 'Approvals' });
+  const item = approvals.getByRole('listitem', { name: /Remove from cart/ });
+  await expect(item).toContainText('Destructive');
+  await expect(item).toContainText('Waiting for you');
+  await expect(item).toContainText('Needs your approval');
+  await item.getByRole('button', { name: 'Reject' }).click();
+  await expect(item).toContainText('Rejected');
+  await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+});
+
 test('no planted secret is stored anywhere once the app has closed', async () => {
   await app.close();
   closed = true;

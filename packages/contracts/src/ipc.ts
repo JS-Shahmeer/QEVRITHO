@@ -23,6 +23,7 @@ import {
   ProjectCreateInput,
   ProjectSummary,
   ProjectUpdateInput,
+  SafetyPermissionsInput,
   ScopeAttestationInput,
   TargetScope,
   TestLoginSetInput,
@@ -48,9 +49,13 @@ export const Approval = z.object({
   kind: ApprovalKind,
   risk: RiskClass,
   summary: z.string().max(500),
+  /** Why the safety rules asked, in plain words (from the classifier, never from the AI). */
+  reasons: z.array(z.string().max(500)).max(20),
   status: ApprovalStatus,
   createdAt: Timestamp,
   decidedAt: Timestamp.optional(),
+  /** The note the user left with their decision. */
+  note: z.string().max(1000).optional(),
 });
 export type Approval = z.infer<typeof Approval>;
 
@@ -153,6 +158,8 @@ export const IPC_CHANNELS = {
 
   'scope.get': channel(z.object({ environmentId: Id }), TargetScope.nullable()),
   'scope.attest': channel(ScopeAttestationInput, TargetScope),
+  /** The environment's safety switches (what may run without asking, or be asked at all). */
+  'scope.setPermissions': channel(SafetyPermissionsInput, TargetScope),
 
   'secrets.set': channel(SecretSetInput, SecretRef),
   'secrets.revoke': channel(z.object({ secretId: Id }), z.object({ revoked: z.literal(true) })),
@@ -196,6 +203,8 @@ export const IPC_CHANNELS = {
     z.object({ text: z.string(), truncated: z.boolean(), mime: z.string() }),
   ),
 
+  /** A run's approval requests, oldest first. */
+  'approvals.list': channel(z.object({ runId: Id }), z.array(Approval)),
   'approvals.decide': channel(ApprovalDecision, Approval),
 
   'findings.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(Finding)),

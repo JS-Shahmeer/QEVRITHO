@@ -8,6 +8,7 @@ import { Field, Input, Select } from '../../components/ui/field';
 import { useProjectMutation } from '../../lib/queries';
 import { ENVIRONMENT_KINDS, lines, type EnvironmentKindValue } from './form-bits';
 import { FormDialog } from './form-dialog';
+import { SafetySection } from './safety-settings';
 import { ScopeFields, type ScopeDraft } from './scope-form';
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -363,6 +364,8 @@ export function EnvironmentCard({
             </dl>
           )}
         </section>
+
+        <SafetySection env={env} />
 
         <section aria-label="Test logins" className="grid gap-2 border-t border-border pt-3">
           <div className="flex items-center justify-between">

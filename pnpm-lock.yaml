@@ -138,6 +138,9 @@ importers:
       '@qevritho/evidence':
         specifier: workspace:*
         version: link:../evidence
+      '@qevritho/safety':
+        specifier: workspace:*
+        version: link:../safety
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../shared
@@ -184,6 +187,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@qevritho/safety':
+        specifier: workspace:*
+        version: link:../safety
 
   packages/engine-sdk:
     dependencies:
@@ -205,6 +212,15 @@ importers:
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../shared
+
+  packages/safety:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@qevritho/engine-sdk':
+        specifier: workspace:*
+        version: link:../engine-sdk
 
   packages/shared:
     dependencies:

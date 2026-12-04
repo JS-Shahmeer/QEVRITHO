@@ -112,3 +112,21 @@ export function useEvidenceText(evidenceId: string, enabled: boolean) {
     staleTime: Infinity,
   });
 }
+
+export function useApprovals(runId: string) {
+  return useQuery({
+    queryKey: ['approvals.list', runId],
+    queryFn: () => invoke('approvals.list', { runId }),
+  });
+}
+
+/** Approves or rejects a request, then refreshes the run's requests. */
+export function useDecideApproval(runId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: IpcRequest<'approvals.decide'>) => invoke('approvals.decide', payload),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ['approvals.list', runId] });
+    },
+  });
+}

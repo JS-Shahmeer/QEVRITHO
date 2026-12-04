@@ -5,7 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
+import { describeAction, elementsFromSnapshot } from '@qevritho/safety';
 import type { EvidenceService } from './evidence-handlers.js';
+import type { SafetyService } from './safety-handlers.js';
 
 /**
  * Development builds only: creates a "Sample evidence" project with one finished run whose
@@ -13,6 +15,8 @@ import type { EvidenceService } from './evidence-handlers.js';
  * seen and tested before runs exist (work package 13). The packaged app never calls this.
  */
 export const SAMPLE_PROJECT_NAME = 'Sample evidence';
+/** The sample run that waits for an approval, raised by the real safety rules. */
+export const SAMPLE_APPROVAL_OBJECTIVE = 'Remove the T-shirt from the cart';
 /** Planted in the sample files; the ingest must mask or drop every one of them. */
 export const SAMPLE_SECRETS = {
   bearer: 'sampleBearerToken0123456789abcdef',
@@ -104,6 +108,7 @@ export async function seedSampleEvidence(options: {
   now: () => number;
   logger: QevLogger;
   evidence: EvidenceService;
+  safety: SafetyService;
 }): Promise<void> {
   const projects = new ProjectsRepository(options.db, options.now);
   if (projects.list().some((p) => p.name === SAMPLE_PROJECT_NAME)) return;
@@ -115,6 +120,12 @@ export async function seedSampleEvidence(options: {
       environment: { name: 'Staging', kind: 'staging', baseUrl: 'https://shop.example.test' },
     }),
   );
+  projects.attestScope({
+    environmentId: environment.id,
+    allowedOrigins: [environment.baseUrl],
+    excludedPaths: [],
+    confirmAuthorized: true,
+  });
   const run = runs.create({
     projectId: project.id,
     environmentId: environment.id,
@@ -155,8 +166,47 @@ export async function seedSampleEvidence(options: {
       redactor,
     );
     runs.finish(run.id, 'issues_found');
+    seedSampleApproval(options.safety, runs, project.id, environment.id);
     options.logger.info({ projectId: project.id, runId: run.id }, 'sample evidence created');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** A run paused on "Remove from cart": the safety gate decides, exactly as a real run would. */
+function seedSampleApproval(
+  safety: SafetyService,
+  runs: RunsRepository,
+  projectId: string,
+  environmentId: string,
+): void {
+  const run = runs.create(
+    {
+      projectId,
+      environmentId,
+      mode: 'autonomous',
+      trigger: 'user',
+      objective: SAMPLE_APPROVAL_OBJECTIVE,
+    },
+    'awaiting_approval',
+  );
+  const pageUrl = 'https://shop.example.test/cart';
+  const elements = elementsFromSnapshot(
+    [
+      '- main [ref=e1]:',
+      '  - heading "Your cart" [level=1] [ref=e2]',
+      '  - button "Remove from cart" [ref=e3]',
+    ].join('\n'),
+  );
+  const decision = safety
+    .gateFor(projectId, environmentId)
+    .check(describeAction('browser.click', { target: { ref: 'e3' } }, { url: pageUrl, elements }));
+  if (decision.verdict !== 'needs_approval') return;
+  safety.requestApproval({
+    runId: run.id,
+    kind: 'action',
+    risk: decision.risk,
+    summary: 'Click the button "Remove from cart"',
+    reasons: [decision.reason, ...decision.signals],
+  });
 }

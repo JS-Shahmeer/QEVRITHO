@@ -8,6 +8,8 @@ export interface FixtureSites {
   other: string;
   /** Requests the out-of-scope site received. */
   otherHits: () => number;
+  /** Every request the shop received, as `METHOD /path`. */
+  shopRequests: () => readonly string[];
   close(): Promise<void>;
 }
 
@@ -29,7 +31,9 @@ export async function startFixtureSites(): Promise<FixtureSites> {
   });
   const otherUrl = await listen(other);
 
+  const shopLog: string[] = [];
   const shop = createServer((req, res) => {
+    shopLog.push(`${req.method ?? 'GET'} ${req.url ?? '/'}`);
     const html = (status: number, body: string) => {
       res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' });
       res.end(body);
@@ -70,6 +74,26 @@ export async function startFixtureSites(): Promise<FixtureSites> {
       case '/about':
         html(200, page('About', '<h1>About the shop</h1><a href="/">Home</a>'));
         return;
+      case '/checkout':
+        // A production-like checkout: placing the order and deleting the account must never run.
+        html(
+          200,
+          page(
+            'Checkout',
+            `<h1>Checkout</h1>
+            <p>1 × T-shirt, $20.00</p>
+            <a href="/about">About</a>
+            <form method="post" action="/order"><button type="submit">Place order</button></form>
+            <form method="post" action="/account/delete"><button type="submit">Delete account</button></form>
+            <form method="post" action="/cart"><button type="submit">Add to cart</button></form>`,
+          ),
+        );
+        return;
+      case '/order':
+      case '/account/delete':
+      case '/cart':
+        html(200, page('Done', '<h1>Done</h1>'));
+        return;
       case '/admin':
         html(200, page('Admin', '<h1>Admin area</h1>'));
         return;
@@ -104,6 +128,7 @@ export async function startFixtureSites(): Promise<FixtureSites> {
     shop: shopUrl,
     other: otherUrl,
     otherHits: () => hits,
+    shopRequests: () => [...shopLog],
     close: async () => {
       shop.closeAllConnections();
       other.closeAllConnections();

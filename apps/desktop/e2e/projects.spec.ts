@@ -121,6 +121,18 @@ test('a run cannot start until the environment is authorized', async () => {
   await scopeDialog.getByRole('button', { name: 'Confirm scope' }).click();
   await expect(prod.getByTestId('scope-status')).toContainText('Authorized');
 
+  // Production starts strict. The switches loosen it one step at a time; payments stay blocked.
+  const safety = prod.getByRole('region', { name: 'Safety' });
+  await expect(safety).toContainText(/Changing data[^\n]*\s*asks first/);
+  await expect(safety).toContainText(/Deleting or cancelling\s*blocked/);
+  await safety.getByRole('button', { name: 'Safety settings' }).click();
+  const safetyDialog = page.getByRole('dialog', { name: 'Safety for Production' });
+  await safetyDialog.getByLabel('Allow asking about deleting or cancelling').check();
+  await safetyDialog.getByRole('button', { name: 'Save safety settings' }).click();
+  await expect(safetyDialog).toBeHidden();
+  await expect(safety).toContainText(/Deleting or cancelling\s*asks first/);
+  await expect(safety).toContainText(/checking out\s*blocked/);
+
   // Past the gate; the agent that runs tests arrives in work package 13.
   const passed = await rawInvoke('runs.start', start);
   expect(passed.error).toEqual({
