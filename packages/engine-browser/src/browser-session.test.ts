@@ -4,6 +4,12 @@ import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  describeAction,
+  elementsFromSnapshot,
+  SafetyGate,
+  STRICT_PERMISSIONS,
+} from '@qevritho/safety';
 import { browserEngine } from './engine.js';
 import { startFixtureSites, type FixtureSites } from './test-support/fixture-site.js';
 
@@ -33,7 +39,7 @@ const model = async () =>
   ((await act('browser.pageModel', { maxChars: 40_000 })) as { data: PageModel }).data;
 
 function refOf(snapshot: string, role: string, name: string): string {
-  const match = new RegExp(`${role} "${name}"[^\\n]*\\[ref=(e\\d+)\\]`).exec(snapshot);
+  const match = new RegExp(`${role} "${name}"[^\\n]*\\[ref=((?:f\\d+)?e\\d+)\\]`).exec(snapshot);
   if (match?.[1] === undefined) throw new Error(`no ${role} "${name}" in snapshot:\n${snapshot}`);
   return match[1];
 }
@@ -209,6 +215,38 @@ describe('browser engine', { timeout: 60_000 }, () => {
     const frames = events.filter((e) => e.type === 'screencast');
     expect(frames.length).toBeGreaterThan(before);
     expect(frames.at(-1)?.data).toMatchObject({ mime: 'image/jpeg' });
+  });
+
+  it('production policy blocks placing the order and deleting the account on the fixture shop', async () => {
+    const gate = new SafetyGate({
+      scope: { allowedOrigins: [sites.shop], excludedPaths: ['/admin'] },
+      isProduction: true,
+      permissions: STRICT_PERMISSIONS,
+    });
+    await act('browser.navigate', { url: `${sites.shop}/checkout` });
+    const page = await model();
+    const elements = elementsFromSnapshot(page.snapshot);
+    const proposals = [
+      { target: { ref: refOf(page.snapshot, 'button', 'Place order') } },
+      { target: { ref: refOf(page.snapshot, 'button', 'Delete account') } },
+      { target: { ref: refOf(page.snapshot, 'button', 'Add to cart') } },
+      { target: { ref: refOf(page.snapshot, 'link', 'About') } },
+    ];
+    const verdicts: string[] = [];
+    for (const input of proposals) {
+      const decision = gate.check(
+        describeAction('browser.click', input, { url: page.url, elements }),
+      );
+      verdicts.push(decision.verdict);
+      // Only what the gate allows reaches the engine, as the orchestrator will do it.
+      if (decision.verdict === 'allow') {
+        expect(await act('browser.click', input)).toMatchObject({ status: 'ok' });
+      }
+    }
+    expect(verdicts).toEqual(['block', 'block', 'needs_approval', 'allow']);
+    expect((await model()).title).toBe('About');
+    const sent = sites.shopRequests().filter((r) => r.startsWith('POST'));
+    expect(sent).toEqual([]);
   });
 
   it('maps a missing element to target_not_found and honours cancel', async () => {

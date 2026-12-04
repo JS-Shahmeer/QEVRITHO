@@ -22,6 +22,7 @@
     "@qevritho/contracts": "workspace:*",
     "@qevritho/database": "workspace:*",
     "@qevritho/evidence": "workspace:*",
+    "@qevritho/safety": "workspace:*",
     "@qevritho/shared": "workspace:*",
     "zod": "4.6.7"
   }

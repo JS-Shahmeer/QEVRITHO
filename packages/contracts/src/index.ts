@@ -8,3 +8,4 @@ export * from './engine.js';
 export * from './ipc.js';
 export * from './rpc.js';
 export * from './vault.js';
+export * from './safety.js';

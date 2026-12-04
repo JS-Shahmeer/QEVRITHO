@@ -15,6 +15,7 @@ import { createEvidenceHandlers, type EvidenceService } from './evidence-handler
 import { createProjectHandlers } from './project-handlers.js';
 import { createProviderHandlers, type LlmProviderFactory } from './provider-handlers.js';
 import { seedSampleEvidence } from './sample-evidence.js';
+import { createSafetyHandlers, type SafetyService } from './safety-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
 
 export type { CoreHandler, CoreHandlers } from './handler-types.js';
@@ -48,6 +49,7 @@ export interface CoreService {
   readonly queue: JobQueue;
   readonly database: DatabaseHandle;
   readonly evidence: EvidenceService;
+  readonly safety: SafetyService;
   /** Send an event to main; main forwards only topics in `IPC_EVENTS` to the UI. */
   emit(topic: string, payload: unknown): void;
   shutdown(): Promise<void>;
@@ -96,6 +98,13 @@ export function startCore(options: CoreOptions): CoreService {
     logger,
     dataDir: options.dataDir,
   });
+  const safety = createSafetyHandlers({
+    db: database.db,
+    now,
+    emit: (topic, payload) => {
+      server.emit(topic, payload);
+    },
+  });
   const internal = {
     ...createVaultHandlers(database.db, now),
     ...projects.internal,
@@ -117,6 +126,7 @@ export function startCore(options: CoreOptions): CoreService {
     ...projects.handlers,
     ...providers.handlers,
     ...evidence.handlers,
+    ...safety.handlers,
     ...options.handlers,
   };
 
@@ -175,11 +185,15 @@ export function startCore(options: CoreOptions): CoreService {
   });
 
   if (options.seedSampleEvidence === true && options.dataDir !== undefined) {
-    seedSampleEvidence({ db: database.db, now, logger, evidence: evidence.service }).catch(
-      (error: unknown) => {
-        logger.warn({ err: error }, 'core: could not create sample evidence');
-      },
-    );
+    seedSampleEvidence({
+      db: database.db,
+      now,
+      logger,
+      evidence: evidence.service,
+      safety: safety.service,
+    }).catch((error: unknown) => {
+      logger.warn({ err: error }, 'core: could not create sample evidence');
+    });
   }
 
   logger.info({ pid, version, schemaVersion: database.schemaVersion }, 'core: ready');
@@ -187,6 +201,7 @@ export function startCore(options: CoreOptions): CoreService {
     queue,
     database,
     evidence: evidence.service,
+    safety: safety.service,
     emit: (topic, payload) => {
       server.emit(topic, payload);
     },

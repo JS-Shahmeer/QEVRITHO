@@ -117,6 +117,7 @@ flowchart TD
   agent --> contracts
   reporting --> contracts
   safety --> contracts
+  safety --> esdk
   evidence --> shared
   evidence --> contracts
   database --> contracts

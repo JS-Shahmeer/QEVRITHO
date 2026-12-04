@@ -10,6 +10,7 @@ import {
   type ProjectSummary,
   type ProjectUpdateInput,
   type ScopeAttestationInput,
+  type SafetyPermissionsInput,
   type TargetScope,
 } from '@qevritho/contracts';
 import { newId, QevError } from '@qevritho/shared';
@@ -277,6 +278,29 @@ export class ProjectsRepository {
     const scope = this.getScope(input.environmentId);
     if (scope === null) throw new QevError('internal', 'Scope was not saved.');
     return scope;
+  }
+
+  /** Sets the environment's safety switches. The scope must have been confirmed first. */
+  setPermissions(input: SafetyPermissionsInput): TargetScope {
+    this.environmentRow(input.environmentId);
+    const [row] = this.db
+      .update(targetScopes)
+      .set({
+        allowStateChanging: input.allowStateChanging,
+        allowSensitive: input.allowSensitive,
+        allowDestructive: input.allowDestructive,
+        updatedAt: this.now(),
+      })
+      .where(eq(targetScopes.environmentId, input.environmentId))
+      .returning()
+      .all();
+    if (row === undefined) {
+      throw new QevError(
+        'validation',
+        'Confirm the testing scope before changing safety settings.',
+      );
+    }
+    return toScope(row);
   }
 
   /**

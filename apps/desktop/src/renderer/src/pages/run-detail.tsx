@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { Badge } from '../components/ui/badge';
 import { Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
+import { ApprovalsCard } from '../features/runs/approvals-card';
 import { EvidenceList } from '../features/runs/evidence-list';
 import { dateTime, RUN_OUTCOME_LABELS, RUN_STATE_LABELS } from '../features/runs/run-labels';
 import { useRun } from '../lib/queries';
@@ -51,6 +52,7 @@ export function RunDetailPage() {
       }
     >
       {back}
+      <ApprovalsCard runId={run.id} />
       <EvidenceList runId={run.id} />
     </Page>
   );

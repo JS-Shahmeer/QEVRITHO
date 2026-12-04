@@ -2,11 +2,12 @@ import type { CapabilityDef } from '@qevritho/engine-sdk';
 import { z } from 'zod';
 
 /**
- * How an action names an element: an element ref from the latest page model (`e12`), or a semantic
+ * How an action names an element: an element ref from the latest page model (`e12`, or `f3e12` once
+ * the page has navigated or the element is in a frame), or a semantic
  * description (role and accessible name, label, or visible text) that scenarios use.
  */
 export const Target = z.union([
-  z.object({ ref: z.string().regex(/^e\d{1,6}$/) }).strict(),
+  z.object({ ref: z.string().regex(/^(f\d{1,6})?e\d{1,6}$/) }).strict(),
   z.object({ role: z.string().min(1).max(40), name: z.string().max(200).optional() }).strict(),
   z.object({ label: z.string().min(1).max(200) }).strict(),
   z.object({ text: z.string().min(1).max(200) }).strict(),

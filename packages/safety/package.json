@@ -1,0 +1,24 @@
+{
+  "name": "@qevritho/safety",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Safety rules applied to every agent action: scope, action risk classifier, environment policies and run budgets",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@qevritho/contracts": "workspace:*",
+    "@qevritho/engine-sdk": "workspace:*"
+  }
+}

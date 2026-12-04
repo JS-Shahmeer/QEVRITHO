@@ -96,6 +96,20 @@ export const ScopeAttestationInput = z.object({
 });
 export type ScopeAttestationInput = z.infer<typeof ScopeAttestationInput>;
 
+/** The safety switches of an environment (AI_AGENT_ARCHITECTURE §7). All off by default. */
+export const SafetyPermissionsInput = z
+  .object({
+    environmentId: Id,
+    /** Production: run actions that change data (add to cart, save) without asking. */
+    allowStateChanging: z.boolean(),
+    /** Logins, messages, posts and uploads: asked instead of blocked on production, run elsewhere. */
+    allowSensitive: z.boolean(),
+    /** Production: ask before deleting or cancelling instead of blocking. Payments stay blocked. */
+    allowDestructive: z.boolean(),
+  })
+  .strict();
+export type SafetyPermissionsInput = z.infer<typeof SafetyPermissionsInput>;
+
 /** The exact statement the user confirms; stored with the scope so the record shows what was agreed. */
 export const AUTHORIZATION_STATEMENT =
   'I own this website or have written permission from its owner to test it, within the origins listed. I understand QEVRITHO will visit and interact with these pages automatically.';
