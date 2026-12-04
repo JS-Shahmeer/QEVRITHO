@@ -39,11 +39,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Diagnose process listing (temporary)
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        run: node tools/diag/process-list.mjs
-
       - name: Check formatting
         run: pnpm format:check
 

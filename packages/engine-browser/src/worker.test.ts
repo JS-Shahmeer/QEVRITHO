@@ -58,7 +58,8 @@ describe('browser engine worker', { timeout: 120_000 }, () => {
       resolveSecret: () => Promise.reject(new Error('none')),
     });
     try {
-      await expect(host.detect(localHost(artifactsDir))).resolves.toMatchObject({ status: 'ok' });
+      const report = await host.detect(localHost(artifactsDir));
+      expect(report, JSON.stringify(report)).toMatchObject({ status: 'ok' });
       const session = await host.openSession(sessionConfig());
       await expect(
         host.act(session, 'browser.navigate', { url: `${sites.shop}/about` }),

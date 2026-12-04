@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -124,21 +124,35 @@ async function processTable(): Promise<Map<number, number>> {
   const table = new Map<number, number>();
   if (process.platform === 'win32') {
     const json = await new Promise<string>((resolve) => {
-      const child = execFile(
+      // stdin is the null device: PowerShell can wait on a piped stdin even with -Command.
+      const child = spawn(
         'powershell.exe',
         [
           '-NoProfile',
           '-NonInteractive',
+          '-InputFormat',
+          'None',
           '-Command',
           'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress',
         ],
-        { windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 30_000 },
-        (_error, stdout) => {
-          resolve(stdout);
-        },
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
       );
-      // PowerShell waits for stdin to close when it is a pipe, even with -Command.
-      child.stdin?.end();
+      let out = '';
+      const timer = setTimeout(() => {
+        child.kill();
+      }, 30_000);
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        out += chunk;
+      });
+      child.once('error', () => {
+        clearTimeout(timer);
+        resolve('');
+      });
+      child.once('close', () => {
+        clearTimeout(timer);
+        resolve(out);
+      });
     });
     try {
       const rows = JSON.parse(json) as { ProcessId: number; ParentProcessId: number }[];
