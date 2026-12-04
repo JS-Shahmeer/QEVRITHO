@@ -18,4 +18,9 @@ export const MIGRATIONS: readonly EmbeddedMigration[] = [
     tag: '0001_wandering_runaways',
     sql: 'ALTER TABLE `llm_calls` ADD `cache_write_tokens` integer DEFAULT 0 NOT NULL;',
   },
+  {
+    version: 3,
+    tag: '0002_romantic_weapon_omega',
+    sql: 'ALTER TABLE `evidence` ADD `label` text;',
+  },
 ];

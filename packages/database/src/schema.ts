@@ -540,6 +540,8 @@ export const evidence = sqliteTable(
       enum: ['raw_never_exported', 'redacted', 'not_needed'],
     }).notNull(),
     retentionClass: text('retention_class').notNull(),
+    /** Short caption from the engine (e.g. the screenshot's label). */
+    label: text('label'),
     createdAt: createdAt(),
   },
   (t) => [index('evidence_run_idx').on(t.runId), index('evidence_sha256_idx').on(t.sha256)],

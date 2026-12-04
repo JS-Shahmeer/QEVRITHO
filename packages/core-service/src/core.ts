@@ -11,8 +11,10 @@ import { QevError, serveRpc, type MessageEndpoint, type QevLogger } from '@qevri
 import { join } from 'node:path';
 import type { CoreHandlers } from './handler-types.js';
 import { JobQueue } from './job-queue.js';
+import { createEvidenceHandlers, type EvidenceService } from './evidence-handlers.js';
 import { createProjectHandlers } from './project-handlers.js';
 import { createProviderHandlers, type LlmProviderFactory } from './provider-handlers.js';
+import { seedSampleEvidence } from './sample-evidence.js';
 import { createVaultHandlers } from './vault-handlers.js';
 
 export type { CoreHandler, CoreHandlers } from './handler-types.js';
@@ -36,6 +38,8 @@ export interface CoreOptions {
   dataDir?: string;
   /** Builds AI providers for connection tests and runs. Tests pass a fake. */
   createProvider?: LlmProviderFactory;
+  /** Development builds only: add a sample project whose run has evidence to look at. */
+  seedSampleEvidence?: boolean;
 }
 
 export const DATABASE_FILE_NAME = 'qevritho.db';
@@ -43,6 +47,7 @@ export const DATABASE_FILE_NAME = 'qevritho.db';
 export interface CoreService {
   readonly queue: JobQueue;
   readonly database: DatabaseHandle;
+  readonly evidence: EvidenceService;
   /** Send an event to main; main forwards only topics in `IPC_EVENTS` to the UI. */
   emit(topic: string, payload: unknown): void;
   shutdown(): Promise<void>;
@@ -85,10 +90,17 @@ export function startCore(options: CoreOptions): CoreService {
     logger,
     ...(options.createProvider === undefined ? {} : { createProvider: options.createProvider }),
   });
+  const evidence = createEvidenceHandlers({
+    db: database.db,
+    now,
+    logger,
+    dataDir: options.dataDir,
+  });
   const internal = {
     ...createVaultHandlers(database.db, now),
     ...projects.internal,
     ...providers.internal,
+    ...evidence.internal,
   } as Record<string, (req: unknown) => Promise<unknown>>;
 
   const handlers: CoreHandlers = {
@@ -104,6 +116,7 @@ export function startCore(options: CoreOptions): CoreService {
       }),
     ...projects.handlers,
     ...providers.handlers,
+    ...evidence.handlers,
     ...options.handlers,
   };
 
@@ -161,10 +174,19 @@ export function startCore(options: CoreOptions): CoreService {
     },
   });
 
+  if (options.seedSampleEvidence === true && options.dataDir !== undefined) {
+    seedSampleEvidence({ db: database.db, now, logger, evidence: evidence.service }).catch(
+      (error: unknown) => {
+        logger.warn({ err: error }, 'core: could not create sample evidence');
+      },
+    );
+  }
+
   logger.info({ pid, version, schemaVersion: database.schemaVersion }, 'core: ready');
   return {
     queue,
     database,
+    evidence: evidence.service,
     emit: (topic, payload) => {
       server.emit(topic, payload);
     },

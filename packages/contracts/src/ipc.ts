@@ -12,7 +12,7 @@ import {
 } from './ai.js';
 import { Id, RiskClass, Timestamp } from './common.js';
 import { CoreHealth } from './rpc.js';
-import { Finding, FindingStatus } from './finding.js';
+import { Evidence, Finding, FindingStatus } from './finding.js';
 import {
   CredentialSummary,
   Environment,
@@ -189,11 +189,25 @@ export const IPC_CHANNELS = {
   'runs.get': channel(z.object({ runId: Id }), TestRun),
   'runs.control': channel(z.object({ runId: Id, action: RunControlAction }), TestRun),
 
+  'evidence.list': channel(z.object({ runId: Id }), z.array(Evidence)),
+  /** Text evidence (logs, snapshots, redacted HAR) for display, cut to `EVIDENCE_TEXT_LIMIT`. */
+  'evidence.readText': channel(
+    z.object({ evidenceId: Id }),
+    z.object({ text: z.string(), truncated: z.boolean(), mime: z.string() }),
+  ),
+
   'approvals.decide': channel(ApprovalDecision, Approval),
 
   'findings.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(Finding)),
   'findings.setStatus': channel(z.object({ findingId: Id, status: FindingStatus }), Finding),
 } as const;
+
+/** Most text evidence shown in the UI at once (bytes). */
+export const EVIDENCE_TEXT_LIMIT = 256 * 1024;
+
+/** `qev-evidence://evidence/<evidenceId>`: images and videos only; the renderer reads text via IPC. */
+export const EVIDENCE_SCHEME = 'qev-evidence';
+export const EVIDENCE_HOST = 'evidence';
 
 export type IpcChannel = keyof typeof IPC_CHANNELS;
 export type IpcRequest<C extends IpcChannel> = z.input<(typeof IPC_CHANNELS)[C]['req']>;

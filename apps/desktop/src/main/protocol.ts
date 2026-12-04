@@ -1,4 +1,5 @@
 import { extname, isAbsolute, normalize, relative, resolve, sep } from 'node:path';
+import { EVIDENCE_HOST, EVIDENCE_SCHEME } from '@qevritho/contracts';
 import { APP_HOST, APP_SCHEME } from './security.js';
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -64,4 +65,22 @@ export function resolveAppAssetPath(rootDir: string, requestUrl: string): string
     return null;
   }
   return candidate;
+}
+
+const EVIDENCE_URL = new RegExp(`^${EVIDENCE_SCHEME}://${EVIDENCE_HOST}/([0-9A-HJKMNP-TV-Z]{26})$`);
+
+/**
+ * The evidence id in a `qev-evidence://evidence/<id>` URL, or null. The raw URL must be exactly that
+ * shape (no encoding, dot segments, query or fragment), so nothing from the URL is ever used as a
+ * path: the core maps the id to a file through the database.
+ */
+export function parseEvidenceUrl(requestUrl: string): string | null {
+  return EVIDENCE_URL.exec(requestUrl)?.[1] ?? null;
+}
+
+/** True if `filePath` is inside `<dataDir>/projects` (a second check on what the core returned). */
+export function isInsideProjectsDir(dataDir: string, filePath: string): boolean {
+  const root = resolve(dataDir, 'projects');
+  const rel = relative(root, resolve(filePath));
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) && !rel.split(sep).includes('..');
 }

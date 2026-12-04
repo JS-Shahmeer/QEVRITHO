@@ -135,6 +135,9 @@ importers:
       '@qevritho/database':
         specifier: workspace:*
         version: link:../database
+      '@qevritho/evidence':
+        specifier: workspace:*
+        version: link:../evidence
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../shared
@@ -193,6 +196,15 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/evidence:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@qevritho/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared:
     dependencies:

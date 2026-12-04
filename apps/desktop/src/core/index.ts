@@ -23,6 +23,8 @@ process.parentPort.once('message', (event) => {
     onExit: (code) => process.exit(code),
     // Set by main only in development builds (end-to-end tests use a stand-in Claude API).
     createProvider: realProviderFactory(nonEmpty(process.env['QEV_ANTHROPIC_BASE_URL'])),
+    // Set by main only in development builds: a sample project with evidence to look at.
+    seedSampleEvidence: process.env['QEV_SAMPLE_EVIDENCE'] === '1',
   });
 });
 

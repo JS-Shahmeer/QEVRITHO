@@ -64,6 +64,7 @@ export const Evidence = z.object({
   sizeBytes: z.number().int().nonnegative(),
   mime: z.string().min(1),
   redactionState: RedactionState,
+  label: z.string().max(200).optional(),
   createdAt: Timestamp,
 });
 export type Evidence = z.infer<typeof Evidence>;

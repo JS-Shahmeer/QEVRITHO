@@ -12,6 +12,7 @@ import {
   type ProjectTypeValue,
 } from '../features/projects/form-bits';
 import { FormDialog } from '../features/projects/form-dialog';
+import { RunsCard } from '../features/runs/runs-card';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { invoke } from '../lib/ipc';
 import { queryKeys, useProject, useProjectMutation } from '../lib/queries';
@@ -90,6 +91,7 @@ export function ProjectDetailPage() {
           <EnvironmentCard key={env.id} env={env} canDelete={environments.length > 1} />
         ))}
       </div>
+      <RunsCard projectId={project.id} />
 
       {dialog === 'edit' && (
         <EditProjectDialog
