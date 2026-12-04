@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@qevritho/ai-providers": "workspace:*",
     "@qevritho/contracts": "workspace:*",
     "@qevritho/database": "workspace:*",
     "@qevritho/shared": "workspace:*",

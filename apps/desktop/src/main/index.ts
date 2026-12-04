@@ -19,6 +19,7 @@ import {
   INVOKE_CHANNEL,
   type IpcHandlers,
 } from './ipc-gateway.js';
+import { testProvider } from './provider-test.js';
 import { SecretVault } from './secret-vault.js';
 import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
 import {
@@ -63,6 +64,8 @@ const core = new CoreSupervisor({
       QEV_APP_VERSION: app.getVersion(),
       QEV_DATA_DIR: app.getPath('userData'),
       QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
+      // Development builds only: lets end-to-end tests point Claude at a local stand-in API.
+      QEV_ANTHROPIC_BASE_URL: app.isPackaged ? '' : (process.env['QEV_ANTHROPIC_BASE_URL'] ?? ''),
     }),
   onStatus: (status) => {
     if (status !== 'stopped') broadcast('core.status', { status });
@@ -163,7 +166,8 @@ function registerIpc(): void {
       'secrets.revoke': (request) => vault.revoke(request.secretId),
       'secrets.list': () => vault.list(),
       'credentials.set': (request) => vault.setTestLogin(request),
-      // Served by the core service (work package 8). `runs.start` only checks the scope gate so far.
+      'providers.test': ({ providerId }) => testProvider(core, vault, providerId),
+      // Served by the core service. `runs.start` only checks the scope gate so far (runs: work package 13).
       ...forwardToCore([
         'projects.list',
         'projects.get',
@@ -177,13 +181,15 @@ function registerIpc(): void {
         'scope.get',
         'scope.attest',
         'runs.start',
+        'providers.list',
+        'providers.configure',
+        'providers.models',
+        'providers.assignments',
+        'providers.assignModel',
+        'providers.usage',
       ]),
     },
     plannedIn: {
-      'providers.list': 'work package 9',
-      'providers.configure': 'work package 9',
-      'providers.test': 'work package 9',
-      'providers.assignModel': 'work package 9',
       'runs.list': 'work package 13',
       'runs.get': 'work package 13',
       'runs.control': 'work package 13',

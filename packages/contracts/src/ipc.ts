@@ -3,9 +3,12 @@ import {
   AgentRole,
   AiProvider,
   Effort,
+  ModelAssignment,
+  ModelInfo,
   ProviderDataPolicy,
   ProviderHealth,
   ProviderKind,
+  UsageReport,
 } from './ai.js';
 import { Id, RiskClass, Timestamp } from './common.js';
 import { CoreHealth } from './rpc.js';
@@ -156,6 +159,7 @@ export const IPC_CHANNELS = {
   'secrets.list': channel(Empty, z.object({ vault: VaultStatus, secrets: z.array(SecretSummary) })),
 
   'providers.list': channel(Empty, z.array(AiProvider)),
+  /** Creates the provider of this kind, or updates it (one provider per kind in Phase 1). */
   'providers.configure': channel(
     z.object({
       kind: ProviderKind,
@@ -165,6 +169,10 @@ export const IPC_CHANNELS = {
     }),
     AiProvider,
   ),
+  /** Models QEVRITHO knows for the provider, with prices. `providers.test` lists what the key can use. */
+  'providers.models': channel(z.object({ providerId: Id }), z.array(ModelInfo)),
+  'providers.assignments': channel(Empty, z.array(ModelAssignment)),
+  'providers.usage': channel(Empty, UsageReport),
   'providers.test': channel(z.object({ providerId: Id }), ProviderHealth),
   'providers.assignModel': channel(
     z.object({

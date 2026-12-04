@@ -20,6 +20,8 @@ export const queryKeys = {
   secrets: ['secrets.list'] as const,
   projects: ['projects.list'] as const,
   providers: ['providers.list'] as const,
+  assignments: ['providers.assignments'] as const,
+  usage: ['providers.usage'] as const,
 };
 
 export function useAppInfo() {
@@ -62,4 +64,23 @@ export function useProjectMutation<C extends IpcChannel>(channel: C) {
       await client.invalidateQueries({ queryKey: queryKeys.projects });
     },
   });
+}
+
+export function useProviderModels(providerId: string | undefined) {
+  return useQuery({
+    queryKey: ['providers.models', providerId],
+    queryFn: () => invoke('providers.models', { providerId: providerId ?? '' }),
+    enabled: providerId !== undefined,
+  });
+}
+
+export function useAssignments() {
+  return useQuery({
+    queryKey: queryKeys.assignments,
+    queryFn: () => invoke('providers.assignments', {}),
+  });
+}
+
+export function useUsage() {
+  return useQuery({ queryKey: queryKeys.usage, queryFn: () => invoke('providers.usage', {}) });
 }

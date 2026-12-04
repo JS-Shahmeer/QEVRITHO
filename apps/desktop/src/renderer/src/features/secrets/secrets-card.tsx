@@ -6,8 +6,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardBody, CardHeader } from '../../components/ui/card';
 import { Field, Input, Select } from '../../components/ui/field';
+import { Notice } from '../../components/ui/notice';
 import { QueryErrorPanel, StatePanel } from '../../components/ui/state-panel';
-import { cn } from '../../lib/cn';
 import { invoke } from '../../lib/ipc';
 import { queryKeys, useSecrets } from '../../lib/queries';
 
@@ -22,31 +22,6 @@ const KIND_LABEL: Record<Kind, string> = {
 };
 
 type Message = { tone: 'ok' | 'error'; text: string };
-
-function Notice({
-  tone,
-  children,
-  testId,
-}: {
-  tone: 'success' | 'warning' | 'danger';
-  children: React.ReactNode;
-  testId?: string;
-}) {
-  const tones = {
-    success: 'border-success/30 bg-success/10 text-success',
-    warning: 'border-warning/30 bg-warning/10 text-warning',
-    danger: 'border-danger/30 bg-danger/10 text-danger',
-  };
-  return (
-    <p
-      role={tone === 'danger' ? 'alert' : 'status'}
-      data-testid={testId}
-      className={cn('rounded-control border px-3 py-2', tones[tone])}
-    >
-      {children}
-    </p>
-  );
-}
 
 /**
  * Write-only secrets (SECURITY_ARCHITECTURE §4.2): values can be saved, replaced and revoked, never

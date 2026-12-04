@@ -96,8 +96,8 @@ export function DashboardPage() {
         <CoreCard />
       </div>
       <StatePanel state="not-implemented" title="No test activity yet">
-        Recent runs and open findings show up here once projects (work package 8) and the AI agent
-        (work packages 13 and 14) are built.
+        Recent runs and open findings show up here once the AI agent (work packages 13 and 14) is
+        built.
       </StatePanel>
     </Page>
   );

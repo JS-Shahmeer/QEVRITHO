@@ -1,4 +1,4 @@
-import { startCore } from '@qevritho/core-service';
+import { realProviderFactory, startCore } from '@qevritho/core-service';
 import { createLogger } from '@qevritho/shared';
 import { portEndpoint } from '../main/port-endpoint.js';
 
@@ -21,5 +21,11 @@ process.parentPort.once('message', (event) => {
     version: process.env['QEV_APP_VERSION'] ?? '0.0.0',
     ...(process.env['QEV_DATA_DIR'] === undefined ? {} : { dataDir: process.env['QEV_DATA_DIR'] }),
     onExit: (code) => process.exit(code),
+    // Set by main only in development builds (end-to-end tests use a stand-in Claude API).
+    createProvider: realProviderFactory(nonEmpty(process.env['QEV_ANTHROPIC_BASE_URL'])),
   });
 });
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value === undefined || value === '' ? undefined : value;
+}

@@ -65,6 +65,40 @@ export const ModelInfo = z.object({
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 
+/** Spend recorded in `llm_calls`. Costs are estimates in millionths of a US dollar. */
+export const UsageTotals = z.object({
+  calls: z.number().int().nonnegative(),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  cacheReadTokens: z.number().int().nonnegative(),
+  cacheWriteTokens: z.number().int().nonnegative(),
+  costUsdMicros: z.number().int().nonnegative(),
+});
+export type UsageTotals = z.infer<typeof UsageTotals>;
+
+export const LlmCallSummary = z.object({
+  id: z.string(),
+  modelId: z.string(),
+  role: z.string(),
+  purpose: z.string(),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  costUsdMicros: z.number().int().nonnegative(),
+  latencyMs: z.number().int().nonnegative(),
+  status: z.enum(['ok', 'error', 'refused', 'cancelled']),
+  errorKind: z.string().nullable(),
+  createdAt: z.number().int(),
+});
+export type LlmCallSummary = z.infer<typeof LlmCallSummary>;
+
+export const UsageReport = z.object({
+  allTime: UsageTotals,
+  last30Days: UsageTotals,
+  byModel: z.array(UsageTotals.extend({ modelId: z.string() })),
+  recent: z.array(LlmCallSummary),
+});
+export type UsageReport = z.infer<typeof UsageReport>;
+
 /** Capabilities each role requires. A model lacking them cannot be assigned to that role. */
 export const ROLE_REQUIREMENTS: Readonly<Record<AgentRole, Partial<ModelCapabilities>>> = {
   default: { tools: true, structuredOutput: true },
@@ -137,6 +171,12 @@ export type NormalizedContent =
 export interface NormalizedMessage {
   role: 'user' | 'assistant';
   content: NormalizedContent[];
+  /**
+   * The provider's own record of an assistant turn (from `done.providerContent`). When present the
+   * adapter replays it unchanged instead of `content`, which keeps reasoning and fallback markers
+   * the provider needs to see again. Opaque outside the adapter that produced it.
+   */
+  providerContent?: unknown;
 }
 
 export interface ToolSpec {
@@ -166,8 +206,18 @@ export type LLMEvent =
   | {
       type: 'done';
       stopReason: LLMStopReason;
-      usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number };
+      usage: {
+        inputTokens: number;
+        outputTokens: number;
+        cacheReadTokens: number;
+        /** Tokens written to the prompt cache (billed above the normal input rate). */
+        cacheWriteTokens?: number;
+      };
       structured?: unknown;
+      /** The model that actually answered, when a fallback model took over after a refusal. */
+      servedByModel?: string;
+      /** Opaque provider record of this turn; store it on the assistant message to replay it. */
+      providerContent?: unknown;
     }
   | { type: 'error'; kind: ProviderErrorKind; message: string; retryable: boolean };
 
