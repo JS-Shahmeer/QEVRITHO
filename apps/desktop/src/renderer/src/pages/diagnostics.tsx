@@ -66,7 +66,7 @@ export function DiagnosticsPage() {
         </Card>
       </div>
       <StatePanel state="not-implemented" title="More checks are on the way">
-        Browser detection, disk space and fix-it tips are planned in work packages 10 and 17. The AI
+        Browser detection, disk space and fix-it tips are planned in work package 17. The AI
         connection test is on the AI Models screen.
       </StatePanel>
     </Page>
