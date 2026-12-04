@@ -1,6 +1,11 @@
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
+import {
+  isInsideProjectsDir,
+  mimeTypeFor,
+  parseEvidenceUrl,
+  resolveAppAssetPath,
+} from './protocol.js';
 
 const root = resolve('/qev/out/renderer');
 
@@ -36,5 +41,47 @@ describe('mimeTypeFor', () => {
     expect(mimeTypeFor('a/index.html')).toBe('text/html; charset=utf-8');
     expect(mimeTypeFor('a/app.JS')).toBe('text/javascript; charset=utf-8');
     expect(mimeTypeFor('a/blob.bin')).toBe('application/octet-stream');
+  });
+});
+
+const ID = '01JDZQ4Y5N8V6W7X8Y9Z0A1B2C';
+
+describe('parseEvidenceUrl', () => {
+  it('accepts a bare evidence id', () => {
+    expect(parseEvidenceUrl(`qev-evidence://evidence/${ID}`)).toBe(ID);
+  });
+
+  it.each([
+    `qev-evidence://evidence/../../qevritho.db`,
+    `qev-evidence://evidence/${ID}/../../qevritho.db`,
+    `qev-evidence://evidence/..%2F..%2Fqevritho.db`,
+    `qev-evidence://evidence/%2e%2e/${ID}`,
+    `qev-evidence://evidence/C:/Windows/win.ini`,
+    `qev-evidence://evidence/${ID}?path=../../x`,
+    `qev-evidence://evidence/${ID}#x`,
+    `qev-evidence://user:pass@evidence/${ID}`,
+    `qev-evidence://other/${ID}`,
+    `qev-evidence://evidence/${ID.toLowerCase()}`,
+    `qev-evidence://evidence/${ID}.png`,
+    `app://qevritho/${ID}`,
+    'file:///etc/passwd',
+    'not a url',
+  ])('rejects %s', (url) => {
+    expect(parseEvidenceUrl(url)).toBeNull();
+  });
+});
+
+describe('isInsideProjectsDir', () => {
+  const dataDir = resolve('/qev/data');
+  it('accepts files under projects/ only', () => {
+    expect(isInsideProjectsDir(dataDir, join(dataDir, 'projects', 'p1', 'evidence', 'a.png'))).toBe(
+      true,
+    );
+    expect(isInsideProjectsDir(dataDir, join(dataDir, 'qevritho.db'))).toBe(false);
+    expect(isInsideProjectsDir(dataDir, join(dataDir, 'projects'))).toBe(false);
+    expect(isInsideProjectsDir(dataDir, join(dataDir, 'projects', '..', 'qevritho.db'))).toBe(
+      false,
+    );
+    expect(isInsideProjectsDir(dataDir, resolve('/etc/passwd'))).toBe(false);
   });
 });

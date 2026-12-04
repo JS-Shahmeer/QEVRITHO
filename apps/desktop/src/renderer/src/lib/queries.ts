@@ -84,3 +84,31 @@ export function useAssignments() {
 export function useUsage() {
   return useQuery({ queryKey: queryKeys.usage, queryFn: () => invoke('providers.usage', {}) });
 }
+
+export function useRuns(projectId: string) {
+  return useQuery({
+    queryKey: ['runs.list', projectId],
+    queryFn: () => invoke('runs.list', { projectId }),
+  });
+}
+
+export function useRun(runId: string) {
+  return useQuery({ queryKey: ['runs.get', runId], queryFn: () => invoke('runs.get', { runId }) });
+}
+
+export function useEvidence(runId: string) {
+  return useQuery({
+    queryKey: ['evidence.list', runId],
+    queryFn: () => invoke('evidence.list', { runId }),
+  });
+}
+
+/** Text evidence is fetched only when opened; it never changes once stored. */
+export function useEvidenceText(evidenceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['evidence.readText', evidenceId],
+    queryFn: () => invoke('evidence.readText', { evidenceId }),
+    enabled,
+    staleTime: Infinity,
+  });
+}

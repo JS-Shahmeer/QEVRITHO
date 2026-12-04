@@ -21,6 +21,7 @@
     "@qevritho/ai-providers": "workspace:*",
     "@qevritho/contracts": "workspace:*",
     "@qevritho/database": "workspace:*",
+    "@qevritho/evidence": "workspace:*",
     "@qevritho/shared": "workspace:*",
     "zod": "4.6.7"
   }

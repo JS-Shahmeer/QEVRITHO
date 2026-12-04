@@ -1,4 +1,5 @@
 import {
+  EVIDENCE_SCHEME,
   IPC_EVENTS,
   isIpcEventTopic,
   type AppInfo,
@@ -21,7 +22,12 @@ import {
 } from './ipc-gateway.js';
 import { testProvider } from './provider-test.js';
 import { SecretVault } from './secret-vault.js';
-import { mimeTypeFor, resolveAppAssetPath } from './protocol.js';
+import {
+  isInsideProjectsDir,
+  mimeTypeFor,
+  parseEvidenceUrl,
+  resolveAppAssetPath,
+} from './protocol.js';
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -66,6 +72,8 @@ const core = new CoreSupervisor({
       QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
       // Development builds only: lets end-to-end tests point Claude at a local stand-in API.
       QEV_ANTHROPIC_BASE_URL: app.isPackaged ? '' : (process.env['QEV_ANTHROPIC_BASE_URL'] ?? ''),
+      // Development builds only: a sample project with evidence (see core-service sample-evidence).
+      QEV_SAMPLE_EVIDENCE: app.isPackaged ? '' : (process.env['QEV_SAMPLE_EVIDENCE'] ?? ''),
     }),
   onStatus: (status) => {
     if (status !== 'stopped') broadcast('core.status', { status });
@@ -79,6 +87,8 @@ const core = new CoreSupervisor({
 // Must run before `ready`: makes app:// a standard, secure origin (no file:// for the UI).
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // Evidence images and videos only; no fetch API, so text and other files stay behind IPC.
+  { scheme: EVIDENCE_SCHEME, privileges: { standard: true, secure: true, stream: true } },
 ]);
 
 // Tests run against a throwaway data folder. Development builds only; the packaged app ignores it.
@@ -112,6 +122,46 @@ function registerAppProtocol(): void {
       });
     } catch {
       return new Response('Not found', { status: 404 });
+    }
+  });
+}
+
+const EVIDENCE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'",
+  'Cache-Control': 'no-store',
+};
+
+/**
+ * `qev-evidence://evidence/<id>` (ADR-004): the URL carries only an id. The core looks it up in the
+ * database, checks the file is inside the project's evidence folder and is an image or video; main
+ * checks again that the path is under the data folder's `projects/` before reading it.
+ */
+function registerEvidenceProtocol(): void {
+  protocol.handle(EVIDENCE_SCHEME, async (request) => {
+    const notFound = () => new Response('Not found', { status: 404, headers: EVIDENCE_HEADERS });
+    const evidenceId = parseEvidenceUrl(request.url);
+    if (evidenceId === null) {
+      logger.warn({ url: request.url }, 'evidence protocol: blocked request');
+      return notFound();
+    }
+    try {
+      const { path, mime } = (await core.request('evidence.locate', { evidenceId })) as {
+        path: string;
+        mime: string;
+      };
+      if (!isInsideProjectsDir(app.getPath('userData'), path)) {
+        logger.warn({ evidenceId }, 'evidence protocol: path outside the data folder');
+        return notFound();
+      }
+      const file = await net.fetch(pathToFileURL(path).toString());
+      if (!file.ok) return notFound();
+      return new Response(file.body, {
+        status: 200,
+        headers: { ...EVIDENCE_HEADERS, 'Content-Type': mime },
+      });
+    } catch {
+      return notFound();
     }
   });
 }
@@ -167,7 +217,8 @@ function registerIpc(): void {
       'secrets.list': () => vault.list(),
       'credentials.set': (request) => vault.setTestLogin(request),
       'providers.test': ({ providerId }) => testProvider(core, vault, providerId),
-      // Served by the core service. `runs.start` only checks the scope gate so far (runs: work package 13).
+      // Served by the core service. `runs.start` only checks the scope gate so far; runs are listed
+      // read-only until the orchestrator (work package 13) starts them.
       ...forwardToCore([
         'projects.list',
         'projects.get',
@@ -181,6 +232,10 @@ function registerIpc(): void {
         'scope.get',
         'scope.attest',
         'runs.start',
+        'runs.list',
+        'runs.get',
+        'evidence.list',
+        'evidence.readText',
         'providers.list',
         'providers.configure',
         'providers.models',
@@ -190,8 +245,6 @@ function registerIpc(): void {
       ]),
     },
     plannedIn: {
-      'runs.list': 'work package 13',
-      'runs.get': 'work package 13',
       'runs.control': 'work package 13',
       'approvals.decide': 'work package 13',
       'findings.list': 'work package 14',
@@ -276,6 +329,7 @@ app.on('before-quit', (event) => {
 
 void app.whenReady().then(() => {
   registerAppProtocol();
+  registerEvidenceProtocol();
   hardenSession();
   registerIpc();
   core.start();

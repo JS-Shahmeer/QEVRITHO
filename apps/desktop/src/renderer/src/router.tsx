@@ -9,12 +9,14 @@ import { AgentPage, FindingsPage, ReportsPage, RunsPage } from './pages/needs-pr
 import { NotFoundPage } from './pages/not-found';
 import { ProjectDetailPage } from './pages/project-detail';
 import { ProjectsPage } from './pages/projects';
+import { RunDetailPage } from './pages/run-detail';
 import { SettingsPage } from './pages/settings';
 
 const pages: RouteObject[] = [
   { index: true, element: <DashboardPage /> },
   { path: 'projects', element: <ProjectsPage /> },
   { path: 'projects/:projectId', element: <ProjectDetailPage /> },
+  { path: 'projects/:projectId/runs/:runId', element: <RunDetailPage /> },
   { path: 'agent', element: <AgentPage /> },
   { path: 'runs', element: <RunsPage /> },
   { path: 'findings', element: <FindingsPage /> },

@@ -15,6 +15,13 @@
       "when": 1796341904370,
       "tag": "0001_wandering_runaways",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796389408716,
+      "tag": "0002_romantic_weapon_omega",
+      "breakpoints": true
     }
   ]
 }

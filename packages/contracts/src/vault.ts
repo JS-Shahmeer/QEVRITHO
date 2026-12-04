@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Id } from './common.js';
 import { CredentialSummary } from './project.js';
 import { ProviderHealth, ProviderKind } from './ai.js';
+import { EvidenceKind } from './finding.js';
 import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } from './ipc.js';
 
 /**
@@ -62,6 +63,14 @@ export const CORE_CHANNELS = {
   'providers.runTest': {
     req: z.object({ providerId: Id, apiKey: z.string().min(1).max(4096) }).strict(),
     res: ProviderHealth,
+  },
+  /**
+   * Where an evidence file is on disk, for main's `qev-evidence://` handler. The core resolves the
+   * id through the database and checks the path stays inside the project's evidence folder.
+   */
+  'evidence.locate': {
+    req: z.object({ evidenceId: Id }).strict(),
+    res: z.object({ path: z.string().min(1), mime: z.string(), kind: EvidenceKind }),
   },
 } as const;
 

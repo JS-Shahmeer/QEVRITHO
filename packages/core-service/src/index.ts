@@ -5,3 +5,5 @@ export {
   realProviderFactory,
   type LlmProviderFactory,
 } from './provider-handlers.js';
+export type { EvidenceService } from './evidence-handlers.js';
+export { SAMPLE_PROJECT_NAME, SAMPLE_SECRETS } from './sample-evidence.js';

@@ -24,6 +24,7 @@ export function buildContentSecurityPolicy(options: CspOptions = {}): string {
     // Inline styles are needed by React style props and Radix positioning; scripts stay strict.
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'qev-evidence:'],
+    'media-src': ["'self'", 'qev-evidence:'],
     'font-src': ["'self'"],
     'connect-src': ["'self'", ...(dev === undefined || devWs === undefined ? [] : [dev, devWs])],
     'object-src': ["'none'"],
