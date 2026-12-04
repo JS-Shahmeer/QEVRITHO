@@ -67,6 +67,7 @@ None.
 - The connection test was verified against a stand-in Claude API, not a real key (none is available in development). The first test with your own key is the real check; it costs well under one US cent.
 - A role that has its own model can be switched to another model but not back to "same as default" yet; that control arrives with the agent work (work package 11).
 - The browser engine is built and tested but not yet used by the app: runs use the engine from work package 13; detection appears in Diagnostics with work package 17. Classifying and blocking risky actions (submitting payment, deleting data) arrives with the safety work package (12).
+- On Windows, stopping an engine takes a few seconds longer than elsewhere, because finding every process it started uses PowerShell. A faster native lookup can replace it later if this is noticeable.
 - Downloading Chromium is implemented but not exercised in CI (CI machines already have Edge or Chrome).
 - The renderer bundle is minified (about 460 kB of JavaScript). No size budget is enforced in CI yet.
 

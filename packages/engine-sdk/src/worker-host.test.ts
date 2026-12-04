@@ -16,9 +16,10 @@ const logger = createLogger({
   }),
 });
 const hosts: WorkerHost[] = [];
+// Killing lists processes first; on Windows that runs PowerShell, which can take seconds on CI.
 afterEach(async () => {
   for (const h of hosts.splice(0)) await h.kill();
-});
+}, 60_000);
 
 const config = {
   runId: 'run-1',
