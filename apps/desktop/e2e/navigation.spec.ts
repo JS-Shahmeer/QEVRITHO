@@ -72,9 +72,9 @@ test('every Milestone 1 screen opens from the sidebar', async () => {
 
 test('unbuilt features say so and name the work package', async () => {
   const nav = page.getByRole('navigation');
-  await nav.getByRole('link', { name: 'AI Models' }).click();
+  await nav.getByRole('link', { name: 'Diagnostics' }).click();
   await expect(page.locator('[data-state="not-implemented"]')).toContainText(
-    'Not implemented yet (planned in work package 9)',
+    'planned in work packages 10 and 17',
   );
 
   // Screens that need a project say so while there are none.

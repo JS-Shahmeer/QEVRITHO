@@ -91,12 +91,18 @@ export class CoreSupervisor {
     this.#launch();
   }
 
-  async request(channel: string, payload: unknown): Promise<unknown> {
+  async request(
+    channel: string,
+    payload: unknown,
+    options: { timeoutMs?: number } = {},
+  ): Promise<unknown> {
     if (this.#status !== 'ready') await this.#waitUntilReady();
     const current = this.#current;
     if (current === undefined)
       throw new QevError('unavailable', 'The core service is not running.');
-    return current.client.request(channel, payload, { timeoutMs: this.#options.requestTimeoutMs });
+    return current.client.request(channel, payload, {
+      timeoutMs: options.timeoutMs ?? this.#options.requestTimeoutMs,
+    });
   }
 
   async health(): Promise<CoreHealth> {

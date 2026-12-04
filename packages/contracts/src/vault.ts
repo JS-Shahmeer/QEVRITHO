@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id } from './common.js';
 import { CredentialSummary } from './project.js';
+import { ProviderHealth, ProviderKind } from './ai.js';
 import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } from './ipc.js';
 
 /**
@@ -48,6 +49,19 @@ export const CORE_CHANNELS = {
       })
       .strict(),
     res: CredentialSummary,
+  },
+  /** Which vault secret holds a provider's API key, so main can decrypt it for one use. */
+  'providers.secretOf': {
+    req: z.object({ providerId: Id }).strict(),
+    res: z.object({ secretId: Id.nullable(), kind: ProviderKind }),
+  },
+  /**
+   * Runs a provider connection test with a key main decrypted just for this call. The core keeps the
+   * key only for the duration of the test and masks it in logs meanwhile.
+   */
+  'providers.runTest': {
+    req: z.object({ providerId: Id, apiKey: z.string().min(1).max(4096) }).strict(),
+    res: ProviderHealth,
   },
 } as const;
 

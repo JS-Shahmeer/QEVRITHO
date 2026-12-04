@@ -6,6 +6,7 @@ import { MessageChannel, type MessagePort } from 'node:worker_threads';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startCore, type CoreHandlers } from './core.js';
+import { MIGRATIONS } from '@qevritho/database';
 
 const ULID = '01J00000000000000000000099';
 const openPorts: MessagePort[] = [];
@@ -65,7 +66,7 @@ describe('core service', () => {
       startedAt: 1_000,
       uptimeMs: 250,
       jobs: { queued: 0, running: 0 },
-      database: { schemaVersion: 1, firstStartedAt: 1_000 },
+      database: { schemaVersion: MIGRATIONS.length, firstStartedAt: 1_000 },
     });
   });
 
@@ -153,7 +154,7 @@ describe('core service storage', () => {
       };
       const first = start(111);
       await expect(first.client.request('core.health', {})).resolves.toMatchObject({
-        database: { schemaVersion: 1, firstStartedAt: 111 },
+        database: { schemaVersion: MIGRATIONS.length, firstStartedAt: 111 },
       });
       await first.core.shutdown();
       expect(existsSync(join(dataDir, 'qevritho.db'))).toBe(true);

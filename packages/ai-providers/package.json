@@ -1,0 +1,24 @@
+{
+  "name": "@qevritho/ai-providers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LLM provider interface implementations: model catalog, cost estimates, role router, usage recording and the Anthropic Claude adapter",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@qevritho/contracts": "workspace:*"
+  }
+}

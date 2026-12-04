@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { CoreHandlers } from './handler-types.js';
 import { JobQueue } from './job-queue.js';
 import { createProjectHandlers } from './project-handlers.js';
+import { createProviderHandlers, type LlmProviderFactory } from './provider-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
 
 export type { CoreHandler, CoreHandlers } from './handler-types.js';
@@ -33,6 +34,8 @@ export interface CoreOptions {
    * then kept in memory.
    */
   dataDir?: string;
+  /** Builds AI providers for connection tests and runs. Tests pass a fake. */
+  createProvider?: LlmProviderFactory;
 }
 
 export const DATABASE_FILE_NAME = 'qevritho.db';
@@ -76,9 +79,16 @@ export function startCore(options: CoreOptions): CoreService {
     logger,
     dataDir: options.dataDir,
   });
+  const providers = createProviderHandlers({
+    db: database.db,
+    now,
+    logger,
+    ...(options.createProvider === undefined ? {} : { createProvider: options.createProvider }),
+  });
   const internal = {
     ...createVaultHandlers(database.db, now),
     ...projects.internal,
+    ...providers.internal,
   } as Record<string, (req: unknown) => Promise<unknown>>;
 
   const handlers: CoreHandlers = {
@@ -93,6 +103,7 @@ export function startCore(options: CoreOptions): CoreService {
         database: { schemaVersion: database.schemaVersion, firstStartedAt },
       }),
     ...projects.handlers,
+    ...providers.handlers,
     ...options.handlers,
   };
 

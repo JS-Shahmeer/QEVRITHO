@@ -48,6 +48,14 @@ module.exports = {
       to: { path: '^packages/core-service/' },
     },
     {
+      name: 'anthropic-sdk-only-in-adapter',
+      severity: 'error',
+      comment:
+        'ADR-007: only the Claude adapter may import the Anthropic SDK, so no Anthropic type leaks into the rest of the app.',
+      from: { path: '^(?!packages/ai-providers/src/anthropic-provider)' },
+      to: { path: 'node_modules/@anthropic-ai/' },
+    },
+    {
       name: 'no-node-builtins-in-renderer',
       severity: 'error',
       from: { path: '^apps/desktop/src/renderer/' },
@@ -56,7 +64,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|out|coverage|node_modules)/' },
+    // node_modules stays out, except the Anthropic SDK so its import rule can be checked.
+    exclude: { path: '(^|/)(dist|out|coverage)/|node_modules/(?!@anthropic-ai/)' },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
     enhancedResolveOptions: {

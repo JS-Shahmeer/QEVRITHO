@@ -12,7 +12,7 @@ export type InternalHandlers = {
 export function createVaultHandlers(
   db: Db,
   now: () => number,
-): Omit<InternalHandlers, 'credentials.link'> {
+): Pick<InternalHandlers, 'vault.store' | 'vault.revoke' | 'vault.list' | 'vault.ciphertext'> {
   const repo = new SecretsRepository(db, now);
   const audit = new AuditRepository(db, undefined, now);
 
