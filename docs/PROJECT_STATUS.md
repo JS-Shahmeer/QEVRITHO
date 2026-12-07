@@ -19,7 +19,7 @@ Last updated: 2026-12-04
 | 9. Claude provider | **Done** (PR #9, merged 2026-12-04) |
 | 10. Engine SDK & browser engine | **Done** (PR #10, merged 2026-12-04) |
 | 11. Evidence store | **Done** (PR #11, merged 2026-12-04) |
-| 12. Safety | **In review** (pull request open) |
+| 12. Safety | **Done** (PR #12, merged 2026-12-04) |
 | 13–18 | Not started |
 
 ## Completed

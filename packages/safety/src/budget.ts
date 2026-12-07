@@ -30,6 +30,9 @@ const MESSAGES: Record<BudgetLimit | 'wallClock', (b: RunBudget) => string> = {
  */
 export class BudgetMeter {
   #usage: RunUsage;
+  /** Time spent paused does not count against the wall-clock limit. */
+  #pausedMs = 0;
+  #pausedAt: number | undefined;
 
   constructor(
     readonly budget: RunBudget,
@@ -55,13 +58,28 @@ export class BudgetMeter {
     return this.usage;
   }
 
+  /** Stops the wall clock while the run is paused. */
+  pauseClock(): void {
+    this.#pausedAt ??= this.now();
+  }
+
+  resumeClock(): void {
+    if (this.#pausedAt === undefined) return;
+    this.#pausedMs += Math.max(0, this.now() - this.#pausedAt);
+    this.#pausedAt = undefined;
+  }
+
+  /** Active time so far: from the start, minus time spent paused. */
+  elapsedMs(): number {
+    const end = this.#pausedAt ?? this.now();
+    return Math.max(0, end - this.startedAt - this.#pausedMs);
+  }
+
   /** The first limit reached, or undefined while the run is within budget. */
   exhausted(): BudgetExhaustion | undefined {
     const limit =
       exhaustedBudgetLimit(this.#usage, this.budget) ??
-      (this.now() - this.startedAt >= this.budget.maxWallClockMinutes * 60_000
-        ? 'wallClock'
-        : undefined);
+      (this.elapsedMs() >= this.budget.maxWallClockMinutes * 60_000 ? 'wallClock' : undefined);
     return limit === undefined ? undefined : { limit, message: MESSAGES[limit](this.budget) };
   }
 }
