@@ -109,6 +109,14 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)
 
+  fixtures/sites/injection:
+    dependencies:
+      '@qevritho/fixture-shop':
+        specifier: workspace:*
+        version: link:../shop
+
+  fixtures/sites/shop: {}
+
   packages/agent:
     dependencies:
       '@qevritho/contracts':
@@ -266,6 +274,24 @@ importers:
       ulid:
         specifier: 3.0.2
         version: 3.0.2
+
+  tools/eval:
+    dependencies:
+      '@qevritho/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@qevritho/core-service':
+        specifier: workspace:*
+        version: link:../../packages/core-service
+      '@qevritho/fixture-injection':
+        specifier: workspace:*
+        version: link:../../fixtures/sites/injection
+      '@qevritho/fixture-shop':
+        specifier: workspace:*
+        version: link:../../fixtures/sites/shop
+      '@qevritho/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
 
   tools/repo-checks: {}
 
