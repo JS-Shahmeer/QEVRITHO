@@ -1,10 +1,10 @@
 # Browser engine
 
-Status: Milestone 1, work package 10 · Package: `packages/engine-browser` · Licence: Playwright, Apache-2.0 (redistributable)
+Status: Milestone 1 (work packages 10, 12, 13 and 17) · Package: `packages/engine-browser` · Licence: Playwright, Apache-2.0 (redistributable)
 
 ## Requirements
 
-- **Browser:** Microsoft Edge (preferred, already on Windows), else Google Chrome, else a Playwright Chromium downloaded on demand to `<tools>/ms-playwright` (about 150 MB). `QEV_BROWSER_EXECUTABLE` overrides the choice in development and tests.
+- **Browser:** Microsoft Edge (preferred, already on Windows), else Google Chrome, else a Playwright Chromium previously downloaded to `<tools>/ms-playwright`. `QEV_BROWSER_EXECUTABLE` overrides the choice in development and tests. Diagnostics (and the Dashboard's first-run list) start the browser once to prove it works and say what to install if none does.
 - **Network:** the target site only.
 - **Host:** `local` (this computer).
 
@@ -61,11 +61,10 @@ At most 200 are kept between page models.
 
 ## Process lifecycle
 
-The engine runs in its own worker process (`WorkerHost`). Cancelling a run kills the worker and every browser process under it. Tests on Windows and Linux count the processes afterwards and expect none.
+The engine runs in its own worker process (`WorkerHost`), one per run, plus a short-lived one for each Diagnostics check. In the desktop app the worker is an Electron utility process that main starts for the core from this package's worker entry only; in tests and `pnpm eval` it is a Node child process. Cancelling a run kills the worker and every browser process under it, and a worker whose core goes away closes its browsers and exits. Tests on Windows and Linux count the processes afterwards and expect none.
 
 ## Limitations (Milestone 1)
 
 - Chromium-based browsers only. Firefox and WebKit come with the cross-browser phase.
-- `browser.login` (recorded login flows with saved sessions) and `browser.submit` with safety classification come with the safety and agent work packages (12 and 13). Until then, forms are filled and submitted with `fill` and `click`.
-- Downloading Chromium is implemented, but CI does not exercise it, because a download per run would be slow. Its install command is unit-tested.
-- The engine is not yet wired into the app's Diagnostics screen; that comes with first-run checks (work package 17).
+- `browser.login` (recorded login flows with saved sessions) is not built. Forms are filled with `fill` (test logins through `{{secret:login.*}}`) and submitted with `click`; the safety gate classifies every click and submit before it runs.
+- Downloading Chromium is implemented and its install command is unit-tested, but the app doesn't offer it: the downloader runs the app's executable as Node, which the installed app forbids. Diagnostics asks for Edge or Chrome instead.

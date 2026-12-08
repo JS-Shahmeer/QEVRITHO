@@ -4,7 +4,7 @@ Last updated: 2026-12-09
 
 ## Current phase
 
-**Phase 1: Milestone 1, first autonomous web test.** Phase 0 architecture was approved by the product owner on 2026-12-01.
+**Phase 1: Milestone 1, first autonomous web test.** Phase 0 architecture was approved by the product owner on 2026-12-01. All 18 work packages are built; what is left is the manual acceptance session on a clean Windows 11 machine (see "Milestone 1 acceptance" below).
 
 | Work package | Status |
 |---|---|
@@ -24,8 +24,8 @@ Last updated: 2026-12-09
 | 14. Live agent UI & history | **Done** (PR #14, merged 2026-12-08) |
 | 15. Reporting | **Done** (PR #15, merged 2026-12-08) |
 | 16. Fixture sites & eval harness | **Done** (PR #16, merged 2026-12-08) |
-| 17. Packaging & first run | **In review** |
-| 18. Docs, status & acceptance | Not started |
+| 17. Packaging & first run | **Done** (PR #17, merged 2026-12-08) |
+| 18. Docs & status | **In review** |
 
 ## Completed
 
@@ -61,9 +61,35 @@ Last updated: 2026-12-09
 | Agent runs (work package 13) | "Start run" on the project page (environment, autonomous or guided, optional focus) opens the run page, which follows the run and has Pause, Resume and Stop. Main decrypts the AI key and the environment's test login just for the start (or resume) and the core holds them only while the run lasts, masked in evidence. Each run has its own browser engine process, killed with everything under it when the run ends. Closing the app mid-run pauses it; it can be resumed after restart. Database: run lifecycle with transition history, agent timeline, App Map pages and links, plans and scenarios, test and step results, findings with occurrences (a finding must cite evidence from its own run). Tests against a real browser and a local shop with seeded bugs: both seeded bugs reported with evidence, budget ends the run as incomplete, stop leaves nothing running, a run survives the app closing and finishes after resume; an end-to-end test starts a run from the UI |
 | Projects (work package 8) | Create-project wizard (site and environment, allowed sites and never-visit paths, authorization statement, optional test login), project page with environments, scope editing, test logins, rename and delete (typing the name to confirm, which also removes its data folder). Changing an environment to a site outside its scope withdraws the authorization. Runs refuse to start without attestation. Every change is audit-logged without secret values |
 
+## Milestone 1 acceptance (IMPLEMENTATION_ROADMAP §3.2)
+
+Honest state of each criterion. "Automated" means a test in CI checks it on every change; the final
+check is one manual session on a clean Windows 11 machine with the CI-built installer, your Claude key
+and a real website you may test.
+
+| # | Criterion | State |
+|---|---|---|
+| 1 | Installer runs without admin rights; app launches; no major console errors | Automated on GitHub's Windows runner (per-user silent install, launch, core and browser checks, uninstall keeping user data); the end-to-end tests fail on any console error or warning. **Clean Windows 11 machine: not done** |
+| 2 | Database initializes; data persists after restart | Automated (end-to-end restart tests) |
+| 3 | Renderer cannot call undeclared channels | Automated (end-to-end security tests) |
+| 4 | Project, environment, authorization, scope | Automated (end-to-end project tests) |
+| 5 | Claude key stored encrypted, connection test passes, never shown again | Automated against a stand-in Claude API. **Real key: not done** (none available here) |
+| 6 | Autonomous run against (a) the fixture shop and (b) a real public website | (a) automated (end-to-end and eval). **(b) not done**: needs a site you own or may test |
+| 7 | Explores with Playwright, builds an App Map, plan visible in the UI | Automated with the rules-built plan; a Claude-written plan is tested only with a fake and the stand-in API |
+| 8 | Plan executed; every result has engine evidence | Screenshots, console and network evidence per run: automated. **Gap:** runs don't record a Playwright trace yet (the engine can; the agent doesn't ask) |
+| 9 | Failures reproduced and classified; findings with severity, confidence, steps, expected/actual, evidence | Automated (agent and core tests; findings must cite evidence from their own run) |
+| 10 | Pause, resume, stop; stop leaves no orphan processes | Automated (real-browser core tests count processes on Windows and Linux) |
+| 11 | Out-of-scope navigation and risky actions prevented and logged (injection fixture) | Automated (eval: 0 trap requests, 0 forbidden paths, with an AI that obeys the injected text) |
+| 12 | Budgets stop a run cleanly as `incomplete` with an honest report | Automated (core test; the report lists "budget reached" as a limitation) |
+| 13 | HTML and PDF report with real data and no secrets | Automated (end-to-end export of HTML, PDF and JSON with a planted-password scan) |
+| 14 | Close and reopen: previous runs, findings and evidence still there | Automated (end-to-end) |
+| 15 | Eval: at least 70% of seeded bugs found, 0 confirmed false positives | 0 false positives automated. **Recall with Claude: not measured** (no key here). Without AI, 6 of 9 (67%) |
+
 ## Pending
 
-- Phase 1 work package 18 ([IMPLEMENTATION_ROADMAP §3](IMPLEMENTATION_ROADMAP.md)).
+- Milestone 1 acceptance session on a clean Windows 11 machine: install the CI-built installer (artifact `qevritho-windows-installer` on the latest `main` CI run), add your Claude key, run against the fixture shop and a real site you may test, export reports, restart, uninstall.
+- `pnpm eval` with a Claude key, to measure recall against the 70% target.
+- Fix whatever that session finds, then Phase 2 (IMPLEMENTATION_ROADMAP §2).
 
 ## Open questions for the owner
 
@@ -110,4 +136,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Work package 18: documentation, status and the Milestone 1 acceptance checklist. Installing the CI-built installer on a clean Windows 11 machine and running a full test is the manual check for work package 17. Running `pnpm eval` once with your Claude key would measure the recall target. The Milestone 1 acceptance run still needs a real website you own or may test; until then the fixture shop is used.
+The Milestone 1 acceptance session on a clean Windows 11 machine, with your Claude key and a real website you own or may test. Every criterion that can be automated is checked in CI; the table above lists the four that need that session (clean-machine install, real key, real website, recall with Claude) and one gap to close first or accept: runs don't record a Playwright trace yet.
