@@ -1,0 +1,31 @@
+{
+  "name": "@qevritho/eval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agent eval harness: runs the agent against the fixture sites and writes a scorecard",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "qevritho-eval": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "eval": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@qevritho/contracts": "workspace:*",
+    "@qevritho/core-service": "workspace:*",
+    "@qevritho/fixture-injection": "workspace:*",
+    "@qevritho/fixture-shop": "workspace:*",
+    "@qevritho/shared": "workspace:*"
+  }
+}
