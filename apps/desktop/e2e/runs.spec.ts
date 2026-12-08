@@ -142,6 +142,8 @@ test('starts a run from the project page and reports the seeded bugs', async () 
   expect(titles).toMatch(/Page not available \(404\)/);
   expect(findings.every((f) => f.evidenceIds.length > 0)).toBe(true);
 
-  // The saved password is nowhere on disk in plain text.
+  // The saved password is nowhere on disk in plain text. Close the app first: Windows locks the
+  // database file while it is open.
+  await app.close();
   expect(filesContaining(userDataDir, PASSWORD)).toEqual([]);
 });
