@@ -10,7 +10,7 @@ import {
 import { createLogger } from '@qevritho/shared';
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnElectronCore } from './core-process.js';
 import { CoreSupervisor } from './core-supervisor.js';
 import { electronCipher } from './electron-cipher.js';
@@ -50,6 +50,8 @@ const contentSecurityPolicy = buildContentSecurityPolicy({ devServerOrigin });
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const preloadPath = join(import.meta.dirname, '../preload/index.cjs');
 const coreEntryPath = join(import.meta.dirname, 'core.js');
+/** The only engine worker the core may ask main to start (resolved the same way the core does). */
+const workerEntries = [fileURLToPath(import.meta.resolve('@qevritho/engine-browser/worker'))];
 
 let mainWindow: BrowserWindow | undefined;
 
@@ -68,15 +70,19 @@ function broadcast(topic: IpcEventTopic, payload: unknown): void {
 const core = new CoreSupervisor({
   logger,
   spawn: () =>
-    spawnElectronCore(coreEntryPath, {
-      QEV_APP_VERSION: app.getVersion(),
-      QEV_DATA_DIR: app.getPath('userData'),
-      QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
-      // Development builds only: lets end-to-end tests point Claude at a local stand-in API.
-      QEV_ANTHROPIC_BASE_URL: app.isPackaged ? '' : (process.env['QEV_ANTHROPIC_BASE_URL'] ?? ''),
-      // Development builds only: a sample project with evidence (see core-service sample-evidence).
-      QEV_SAMPLE_EVIDENCE: app.isPackaged ? '' : (process.env['QEV_SAMPLE_EVIDENCE'] ?? ''),
-    }),
+    spawnElectronCore(
+      coreEntryPath,
+      {
+        QEV_APP_VERSION: app.getVersion(),
+        QEV_DATA_DIR: app.getPath('userData'),
+        QEV_LOG_LEVEL: process.env['QEV_LOG_LEVEL'] ?? 'info',
+        // Development builds only: lets end-to-end tests point Claude at a local stand-in API.
+        QEV_ANTHROPIC_BASE_URL: app.isPackaged ? '' : (process.env['QEV_ANTHROPIC_BASE_URL'] ?? ''),
+        // Development builds only: a sample project with evidence (see core-service sample-evidence).
+        QEV_SAMPLE_EVIDENCE: app.isPackaged ? '' : (process.env['QEV_SAMPLE_EVIDENCE'] ?? ''),
+      },
+      workerEntries,
+    ),
   onStatus: (status) => {
     if (status !== 'stopped') broadcast('core.status', { status });
   },
@@ -273,6 +279,7 @@ function registerIpc(): void {
       'reports.show': ({ reportId }) => showReport(reportId),
       // Served by the core service.
       ...forwardToCore([
+        'diagnostics.run',
         'projects.list',
         'projects.get',
         'projects.create',

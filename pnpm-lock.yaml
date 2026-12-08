@@ -47,9 +47,15 @@ importers:
       '@qevritho/core-service':
         specifier: workspace:*
         version: link:../../packages/core-service
+      '@qevritho/engine-browser':
+        specifier: workspace:*
+        version: link:../../packages/engine-browser
       '@qevritho/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@fontsource-variable/inter':
         specifier: 5.3.0

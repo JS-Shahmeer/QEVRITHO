@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from '../components/ui/card';
 import { DetailList, Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
 import { useAppInfo, useRecentRuns } from '../lib/queries';
+import { GetStartedCard } from '../features/diagnostics/get-started-card';
 import { RunTable } from './runs';
 import { useCoreStore, type CoreStatus } from '../stores/core';
 
@@ -119,6 +120,7 @@ function RecentRunsCard() {
 export function DashboardPage() {
   return (
     <Page title="Dashboard" description="Health of this installation and the latest test runs.">
+      <GetStartedCard />
       <div className="grid grid-cols-2 gap-4">
         <BridgeCard />
         <CoreCard />

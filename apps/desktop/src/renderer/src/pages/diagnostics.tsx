@@ -1,6 +1,7 @@
 import { Card, CardBody, CardHeader } from '../components/ui/card';
 import { DetailList, Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
+import { ChecksCard } from '../features/diagnostics/checks-card';
 import { useAppInfo, useSecrets } from '../lib/queries';
 import { useCoreStore } from '../stores/core';
 
@@ -15,6 +16,7 @@ export function DiagnosticsPage() {
       title="Diagnostics"
       description="What this installation can see about itself, for troubleshooting."
     >
+      <ChecksCard />
       <div className="grid grid-cols-2 gap-4">
         <Card aria-labelledby="diag-system">
           <CardHeader id="diag-system" title="System" />
@@ -65,10 +67,7 @@ export function DiagnosticsPage() {
           </CardBody>
         </Card>
       </div>
-      <StatePanel state="not-implemented" title="More checks are on the way">
-        Browser detection, disk space and fix-it tips are planned in work package 17. The AI
-        connection test is on the AI Models screen.
-      </StatePanel>
+      <p className="text-muted">The AI connection test is on the AI Models screen.</p>
     </Page>
   );
 }

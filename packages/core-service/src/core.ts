@@ -23,6 +23,8 @@ import { createSafetyHandlers, type SafetyService } from './safety-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
 import { createReportHandlers } from './report-handlers.js';
 import { createRunHandlers } from './run-handlers.js';
+import { createDiagnosticsHandlers } from './diagnostics-handlers.js';
+import type { WorkerLauncher } from '@qevritho/engine-sdk';
 import { RunManager, type RunEngineFactory } from './run-manager.js';
 import type { AgentLimits } from '@qevritho/agent';
 
@@ -51,6 +53,8 @@ export interface CoreOptions {
   seedSampleEvidence?: boolean;
   /** The browser engine for runs. Default: the browser engine worker process. */
   runEngine?: RunEngineFactory;
+  /** How engine workers are started. The desktop app asks main (no Node-mode executable there). */
+  launchWorker?: WorkerLauncher;
   /** Smaller agent limits (tests). */
   agentLimits?: Partial<AgentLimits>;
 }
@@ -130,6 +134,7 @@ export function startCore(options: CoreOptions): CoreService {
     safety: safety.service,
     createProvider: options.createProvider ?? defaultProviderFactory,
     ...(options.runEngine === undefined ? {} : { engine: options.runEngine }),
+    ...(options.launchWorker === undefined ? {} : { launchWorker: options.launchWorker }),
     ...(options.agentLimits === undefined ? {} : { limits: options.agentLimits }),
   });
   const runHandlers = createRunHandlers({ db: database.db, now, manager: runs });
@@ -138,6 +143,13 @@ export function startCore(options: CoreOptions): CoreService {
     now,
     logger,
     dataDir: options.dataDir,
+  });
+  const diagnostics = createDiagnosticsHandlers({
+    now,
+    logger,
+    dataDir: options.dataDir,
+    schemaVersion: database.schemaVersion,
+    ...(options.launchWorker === undefined ? {} : { launchWorker: options.launchWorker }),
   });
   const internal = {
     ...reports.internal,
@@ -165,6 +177,7 @@ export function startCore(options: CoreOptions): CoreService {
     ...safety.handlers,
     ...runHandlers.handlers,
     ...reports.handlers,
+    ...diagnostics.handlers,
     ...options.handlers,
   };
 

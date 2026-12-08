@@ -136,3 +136,5 @@ Oracles, in decreasing confidence: (1) universal: HTTP 5xx, uncaught exceptions,
 ### ADR-017 — Packaging and distribution
 
 **Decision.** electron-builder **NSIS** installer for Windows (per-user install, no admin needed), `@electron/fuses` hardening (disable `RunAsNode`, `NODE_OPTIONS`, CLI inspect; enable ASAR integrity, only load app from ASAR). Code-signing certificate required before public distribution (unsigned builds trigger SmartScreen warnings). Auto-update via `electron-updater` in a later phase.
+
+**Implementation note (work package 17).** With `RunAsNode` off, the app's executable can't be started as Node, so engine workers are Electron utility processes that main starts for the core (only the browser engine's worker entry is allowed) and connects to it with a `MessageChannelMain`. Plain Node (tests, `pnpm eval`) still uses child processes over stdio; both speak the same protocol.

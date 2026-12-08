@@ -1,5 +1,6 @@
 {
   "name": "@qevritho/desktop",
+  "productName": "QEVRITHO",
   "version": "0.1.0",
   "private": true,
   "description": "QEVRITHO desktop application (Electron main, preload and React renderer)",
@@ -10,12 +11,17 @@
     "build": "electron-vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/renderer/tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "package": "electron-builder --win nsis --publish never",
+    "package:dir": "electron-builder --dir --publish never",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "dependencies": {
     "@qevritho/contracts": "workspace:*",
     "@qevritho/core-service": "workspace:*",
-    "@qevritho/shared": "workspace:*"
+    "@qevritho/engine-browser": "workspace:*",
+    "@qevritho/shared": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -37,5 +43,6 @@
     "tailwindcss": "4.3.5",
     "vite": "8.4.0",
     "zustand": "5.1.0"
-  }
+  },
+  "author": "QEVRITHO"
 }

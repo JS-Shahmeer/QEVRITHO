@@ -7,12 +7,12 @@ import {
   treeSpawnOptions,
   type QevLogger,
 } from '@qevritho/shared';
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import type { Readable, Writable } from 'node:stream';
+import { spawn } from 'node:child_process';
 import { ChannelError, createChannel, type Channel } from './channel.js';
 import type { EngineEvent, ExecutionHost, SessionConfig } from './contract.js';
 import { ResolveSecretParams, SESSION_EVENT, SessionEventData } from './protocol.js';
 import { ResultBuilder } from './results.js';
+import type { WorkerLauncher, WorkerProcess } from './worker-process.js';
 
 export interface WorkerHostOptions {
   /** The worker's JavaScript entry (e.g. `@qevritho/engine-browser/worker`). */
@@ -26,6 +26,8 @@ export interface WorkerHostOptions {
   env?: Record<string, string>;
   /** How long an action may take after cancel before the worker is killed. Default 5 s. */
   cancelGraceMs?: number;
+  /** Starts the worker another way (the desktop app). Default: a child process over stdio. */
+  launcher?: WorkerLauncher;
 }
 
 /** The local ExecutionHost (TESTING_ENGINE_ARCHITECTURE §2) for this machine. */
@@ -37,7 +39,39 @@ export function localHost(toolsDir: string): ExecutionHost {
   return { kind: 'local', platform, toolsDir };
 }
 
-type Child = ChildProcessByStdio<Writable, Readable, Readable>;
+/** A worker in a child process of this one, speaking over stdio. */
+function spawnChildWorker(options: WorkerHostOptions): WorkerProcess {
+  const child = spawn(options.execPath ?? process.execPath, [options.entry], {
+    ...treeSpawnOptions(),
+    stdio: ['pipe', 'pipe', 'pipe'],
+    // Electron's executable behaves as plain Node with this set; plain Node ignores it.
+    env: { ...process.env, ...options.env, ELECTRON_RUN_AS_NODE: '1' },
+  });
+  child.stdin.on('error', () => undefined);
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString('utf8');
+    let newline = stderr.indexOf('\n');
+    while (newline !== -1) {
+      const line = stderr.slice(0, newline).trim();
+      stderr = stderr.slice(newline + 1);
+      if (line !== '') options.logger.debug({ line }, 'engine worker stderr');
+      newline = stderr.indexOf('\n');
+    }
+  });
+  return {
+    get pid() {
+      return child.pid;
+    },
+    input: child.stdout,
+    write: (text) => !child.stdin.destroyed && child.stdin.write(text),
+    onExit: (listener) => {
+      child.once('exit', (code) => {
+        listener(code);
+      });
+    },
+  };
+}
 
 /**
  * Core side of one engine worker process. Every session and action goes through here, and so does
@@ -45,24 +79,24 @@ type Child = ChildProcessByStdio<Writable, Readable, Readable>;
  * cancelled run leaves no orphans (spec Rule 6).
  */
 export class WorkerHost {
-  readonly #child: Child;
+  readonly #child: WorkerProcess;
   readonly #channel: Channel;
   readonly #options: WorkerHostOptions;
   #exited = false;
   readonly #exit: Promise<number | null>;
 
-  private constructor(child: Child, options: WorkerHostOptions) {
+  private constructor(child: WorkerProcess, options: WorkerHostOptions) {
     this.#child = child;
     this.#options = options;
     this.#exit = new Promise((resolve) => {
-      child.once('exit', (code) => {
+      child.onExit((code) => {
         this.#exited = true;
         resolve(code);
       });
     });
     this.#channel = createChannel({
-      input: child.stdout,
-      output: { write: (line) => !child.stdin.destroyed && child.stdin.write(line) },
+      input: child.input,
+      output: { write: (line) => child.write(line) },
       onRequest: async (method, params) => {
         if (method !== 'resolveSecret') {
           throw new ChannelError('validation', `The core does not answer "${method}".`);
@@ -79,28 +113,17 @@ export class WorkerHost {
         options.logger.warn('engine worker: ignored a malformed line');
       },
     });
-    child.stdin.on('error', () => undefined);
-    let stderr = '';
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8');
-      let newline = stderr.indexOf('\n');
-      while (newline !== -1) {
-        const line = stderr.slice(0, newline).trim();
-        stderr = stderr.slice(newline + 1);
-        if (line !== '') options.logger.debug({ line }, 'engine worker stderr');
-        newline = stderr.indexOf('\n');
-      }
-    });
   }
 
-  /** Starts a worker process for one engine. */
+  /** Starts a worker child process for one engine, over stdio. */
   static start(options: WorkerHostOptions): WorkerHost {
-    const child = spawn(options.execPath ?? process.execPath, [options.entry], {
-      ...treeSpawnOptions(),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      // Electron's executable behaves as plain Node with this set; plain Node ignores it.
-      env: { ...process.env, ...options.env, ELECTRON_RUN_AS_NODE: '1' },
-    });
+    return new WorkerHost(spawnChildWorker(options), options);
+  }
+
+  /** Starts a worker for one engine with `options.launcher`, or as a child process without one. */
+  static async launch(options: WorkerHostOptions): Promise<WorkerHost> {
+    if (options.launcher === undefined) return WorkerHost.start(options);
+    const child = await options.launcher({ entry: options.entry, env: options.env ?? {} });
     return new WorkerHost(child, options);
   }
 

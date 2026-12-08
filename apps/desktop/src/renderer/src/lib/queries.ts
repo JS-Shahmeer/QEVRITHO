@@ -23,6 +23,7 @@ export const queryKeys = {
   providers: ['providers.list'] as const,
   assignments: ['providers.assignments'] as const,
   usage: ['providers.usage'] as const,
+  diagnostics: ['diagnostics.run'] as const,
 };
 
 export function useAppInfo() {
@@ -30,6 +31,15 @@ export function useAppInfo() {
     queryKey: queryKeys.appInfo,
     queryFn: () => invoke('app.info', {}),
     staleTime: Infinity,
+  });
+}
+
+/** First-run and Diagnostics checks. Starting a browser takes a few seconds, so keep results. */
+export function useDiagnostics() {
+  return useQuery({
+    queryKey: queryKeys.diagnostics,
+    queryFn: () => invoke('diagnostics.run', {}),
+    staleTime: 5 * 60_000,
   });
 }
 

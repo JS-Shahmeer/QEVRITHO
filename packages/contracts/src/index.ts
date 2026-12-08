@@ -11,3 +11,4 @@ export * from './vault.js';
 export * from './safety.js';
 export * from './agent.js';
 export * from './report.js';
+export * from './diagnostics.js';
