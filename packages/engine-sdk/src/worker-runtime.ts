@@ -1,9 +1,11 @@
 import type { EngineResult } from '@qevritho/contracts';
+import { EventEmitter } from 'node:events';
 import { defaultRedactor, newId } from '@qevritho/shared';
 import { ChannelError, createChannel, type LineInput, type LineOutput } from './channel.js';
 import type { EngineSession, TestEngine } from './contract.js';
 import { WorkerMethods, SESSION_EVENT, type WorkerMethod } from './protocol.js';
 import { ResultBuilder } from './results.js';
+import { portStreams, type LinePort, type PortMessage } from './worker-process.js';
 
 export interface WorkerIo {
   input: LineInput;
@@ -12,18 +14,59 @@ export interface WorkerIo {
   exit: (code: number) => void;
 }
 
-const processIo = (): WorkerIo => ({
-  input: process.stdin,
-  output: process.stdout,
-  exit: (code) => process.exit(code),
-});
+/** `process.parentPort`, present when Electron runs this file as a utility process. */
+interface ParentPort {
+  once(event: 'message', listener: (message: PortMessage) => void): unknown;
+}
+
+/**
+ * In an Electron utility process, main sends one `init` message carrying the port to the core;
+ * protocol text flows over it. Lines sent before it arrives are held. Elsewhere: stdin and stdout.
+ */
+export function processIo(): WorkerIo {
+  const exit = (code: number) => process.exit(code);
+  const parentPort = (process as { parentPort?: ParentPort }).parentPort;
+  if (parentPort === undefined) return { input: process.stdin, output: process.stdout, exit };
+  return portIo(parentPort, exit);
+}
+
+/** Worker IO over the port that arrives in the parent's first message. */
+export function portIo(parentPort: ParentPort, exit: (code: number) => void): WorkerIo {
+  const input = new EventEmitter();
+  let write: ((text: string) => boolean) | undefined;
+  const held: string[] = [];
+  parentPort.once('message', ({ ports }) => {
+    const port: LinePort | undefined = ports?.[0];
+    if (port === undefined) {
+      exit(1);
+      return;
+    }
+    const streams = portStreams(port);
+    streams.input.on('data', (chunk) => input.emit('data', chunk));
+    streams.input.on('end', () => input.emit('end'));
+    write = streams.write;
+    for (const text of held.splice(0)) write(text);
+  });
+  return {
+    input,
+    output: {
+      write: (text) => {
+        if (write !== undefined) return write(text);
+        held.push(text);
+        return true;
+      },
+    },
+    exit,
+  };
+}
 
 /**
  * Serves one engine inside a worker process. Stdout carries only protocol lines, so engines must log
  * to stderr. If the core goes away (stdin closes) or asks to shut down, every session is closed so
  * the browsers and tools it started exit with it.
  */
-export function runEngineWorker(engine: TestEngine, io: WorkerIo = processIo()): void {
+export function runEngineWorker(engine: TestEngine, given?: WorkerIo): void {
+  const io = given ?? processIo();
   const sessions = new Map<string, EngineSession>();
   const actions = new Map<string, AbortController>();
   const capabilities = new Map(engine.capabilities.map((c) => [c.name, c]));
@@ -138,7 +181,7 @@ export function runEngineWorker(engine: TestEngine, io: WorkerIo = processIo()):
     onClose: () => void shutdown(0),
   });
 
-  if (io.input === process.stdin) {
+  if (given === undefined) {
     process.on('SIGTERM', () => void shutdown(0));
     process.on('SIGINT', () => void shutdown(0));
   }

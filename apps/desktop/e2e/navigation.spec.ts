@@ -11,7 +11,8 @@ import { join } from 'node:path';
 
 /**
  * Work package 7 acceptance: every Milestone 1 route renders through its real data hooks, with no
- * console errors, and unbuilt features say so instead of showing fake data.
+ * console errors, and unbuilt features say so instead of showing fake data. Work package 17 adds the
+ * first-run checklist and the Diagnostics checks.
  */
 const mainEntry = join(import.meta.dirname, '..', 'out', 'main', 'index.js');
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -70,12 +71,27 @@ test('every Milestone 1 screen opens from the sidebar', async () => {
   }
 });
 
-test('unbuilt features say so and name the work package', async () => {
+test('a fresh install shows the first-run checklist and real Diagnostics checks', async () => {
   const nav = page.getByRole('navigation');
+  await nav.getByRole('link', { name: 'Dashboard' }).click();
+  const steps = page.getByTestId('get-started');
+  await expect(steps.locator('[data-step="project"]')).toHaveAttribute('data-state', 'todo');
+  await expect(steps.locator('[data-step="ai"]')).toHaveAttribute('data-state', 'todo');
+  // The browser check starts a real browser through an engine worker (a utility process).
+  await expect(steps.locator('[data-step="computer"]')).toHaveAttribute('data-state', 'done', {
+    timeout: 60_000,
+  });
+
   await nav.getByRole('link', { name: 'Diagnostics' }).click();
-  await expect(page.locator('[data-state="not-implemented"]')).toContainText(
-    'planned in work package 17',
-  );
+  const checks = page.getByTestId('diag-checks');
+  for (const id of ['browser', 'data_folder', 'disk_space', 'database']) {
+    await expect(checks.locator(`[data-check="${id}"]`)).toBeVisible();
+  }
+  await expect(checks.locator('[data-check="browser"]')).toContainText('starts and is ready');
+  await expect(checks.locator('[data-check="data_folder"]')).toContainText('can be saved');
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled({ timeout: 60_000 });
+  await expect(page.locator('[data-state="not-implemented"]')).toHaveCount(0);
 
   // Screens that need a project say so while there are none.
   await nav.getByRole('link', { name: 'Findings' }).click();

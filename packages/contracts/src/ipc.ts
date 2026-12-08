@@ -29,6 +29,7 @@ import {
   TargetScope,
   TestLoginSetInput,
 } from './project.js';
+import { DiagnosticsReport } from './diagnostics.js';
 import { ReportFormat, ReportRecord } from './report.js';
 import { RunControlAction, RunStartInput, RunState, TestRun } from './run.js';
 
@@ -238,6 +239,9 @@ export const IPC_CHANNELS = {
   'reports.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(ReportRecord)),
   /** Shows a report file in the system file manager. */
   'reports.show': channel(z.object({ reportId: Id }), z.object({ shown: z.boolean() })),
+
+  /** First-run and Diagnostics checks: browser, data folder, free disk space, database. */
+  'diagnostics.run': channel(z.object({}), DiagnosticsReport),
 } as const;
 
 /** Most text evidence shown in the UI at once (bytes). */

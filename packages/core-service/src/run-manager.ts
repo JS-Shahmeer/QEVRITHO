@@ -26,7 +26,13 @@ import {
   RunsRepository,
   type Db,
 } from '@qevritho/database';
-import { localHost, WorkerHost, type ScopePolicy } from '@qevritho/engine-sdk';
+import {
+  localHost,
+  WorkerHost,
+  type ScopePolicy,
+  type WorkerHostOptions,
+  type WorkerLauncher,
+} from '@qevritho/engine-sdk';
 import { BudgetMeter } from '@qevritho/safety';
 import { QevError, Redactor, type QevLogger } from '@qevritho/shared';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -64,24 +70,48 @@ export interface RunManagerOptions {
   safety: SafetyService;
   createProvider: LlmProviderFactory;
   engine?: RunEngineFactory;
+  /** How engine workers are started (the desktop app asks main). Default: child processes. */
+  launchWorker?: WorkerLauncher;
   /** Smaller limits for tests. */
   limits?: Partial<AgentLimits>;
 }
 
 const VIEWPORT = '1366x768';
 
-/** The real engine: the browser engine in its own worker process. */
-export function workerEngineFactory(options: {
+/** Where the browser engine worker's entry is (main only starts a worker from this file). */
+export function browserWorkerEntry(): string {
+  return fileURLToPath(import.meta.resolve('@qevritho/engine-browser/worker'));
+}
+
+export interface WorkerEngineOptions {
   logger: QevLogger;
   toolsDir: string;
   entry?: string;
-}): RunEngineFactory {
+  launcher?: WorkerLauncher;
+}
+
+/** Starts a browser engine worker, with the launcher when there is one. */
+export function startBrowserWorker(
+  options: WorkerEngineOptions,
+  hooks: Pick<WorkerHostOptions, 'resolveSecret' | 'onEvent'>,
+): Promise<WorkerHost> {
+  return WorkerHost.launch({
+    entry: options.entry ?? browserWorkerEntry(),
+    logger: options.logger,
+    ...(options.launcher === undefined ? {} : { launcher: options.launcher }),
+    ...hooks,
+  });
+}
+
+/** Where on-demand tools (the downloaded Chromium) live. */
+export function toolsDirFor(dataDir: string | undefined): string {
+  return join(dataDir ?? tmpdir(), 'tools');
+}
+
+/** The real engine: the browser engine in its own worker process. */
+export function workerEngineFactory(options: WorkerEngineOptions): RunEngineFactory {
   return async (request) => {
-    const entry =
-      options.entry ?? fileURLToPath(import.meta.resolve('@qevritho/engine-browser/worker'));
-    const host = WorkerHost.start({
-      entry,
-      logger: options.logger,
+    const host = await startBrowserWorker(options, {
       resolveSecret: (_sessionId, ref) => Promise.resolve(request.resolveSecret(ref)),
       onEvent: (_sessionId, event) => {
         if (event.type !== 'screencast') return;
@@ -215,7 +245,8 @@ export class RunManager {
       options.engine ??
       workerEngineFactory({
         logger: options.logger,
-        toolsDir: join(options.dataDir ?? tmpdir(), 'tools'),
+        toolsDir: toolsDirFor(options.dataDir),
+        ...(options.launchWorker === undefined ? {} : { launcher: options.launchWorker }),
       });
   }
 

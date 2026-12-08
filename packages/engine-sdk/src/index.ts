@@ -6,3 +6,4 @@ export * from './channel.js';
 export * from './protocol.js';
 export * from './worker-runtime.js';
 export * from './worker-host.js';
+export * from './worker-process.js';

@@ -1,6 +1,8 @@
-# Packaging is completed in work package 17. Security fuses are declared now (ADR-017).
+# Packaging (work package 17). `pnpm package` builds the Windows installer; `pnpm package:dir` an
+# unpacked app for the current OS (used by the CI smoke test). Security fuses: ADR-017.
 appId: com.qevritho.desktop
 productName: QEVRITHO
+executableName: qevritho
 directories:
   output: release
 files:
@@ -10,7 +12,10 @@ asar: true
 # Native SQLite binaries (better-sqlite3 N-API prebuilds) cannot be loaded from inside the ASAR.
 asarUnpack:
   - '**/*.node'
+# No auto-update feed yet (Phase 14), so no update configuration is written into the app.
+publish: null
 electronFuses:
+  # Engine workers run as Electron utility processes, so the app never needs Node mode.
   runAsNode: false
   enableCookieEncryption: true
   enableNodeOptionsEnvironmentVariable: false
@@ -20,7 +25,18 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
 win:
   target: nsis
+  artifactName: QEVRITHO-Setup-${version}.${ext}
+# Per-user install: no administrator rights needed. Uninstalling keeps projects, evidence and
+# reports in %APPDATA%\QEVRITHO unless the user deletes that folder.
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: QEVRITHO
+linux:
+  # Only for the CI smoke test; Windows is the supported platform.
+  target: dir
+  category: Development

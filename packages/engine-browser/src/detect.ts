@@ -93,7 +93,7 @@ export function findBrowsers(host: ExecutionHost): BrowserCandidate[] {
 }
 
 const REMEDIATION =
-  'No supported browser was found. Install Microsoft Edge or Google Chrome, or let QEVRITHO download Chromium (about 150 MB).';
+  'No supported browser was found. Install Microsoft Edge (part of Windows) or Google Chrome, then select Check again in Diagnostics.';
 
 /** Finds a browser and proves it starts, reporting its version. */
 export async function detectBrowser(host: ExecutionHost): Promise<DetectionReport> {
@@ -123,7 +123,7 @@ export async function detectBrowser(host: ExecutionHost): Promise<DetectionRepor
       path: first.executablePath,
       remediation: `The browser was found but did not start: ${
         error instanceof Error ? error.message.split('\n')[0] : 'unknown error'
-      }. Try reinstalling it, or let QEVRITHO download Chromium.`,
+      }. Try reinstalling it, then select Check again in Diagnostics.`,
       details: { browser: first.kind },
     };
   }
