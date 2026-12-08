@@ -1,4 +1,10 @@
-import { FindingsRepository, ProjectsRepository, type Db } from '@qevritho/database';
+import {
+  AgentRepository,
+  FindingsRepository,
+  ProjectsRepository,
+  RunsRepository,
+  type Db,
+} from '@qevritho/database';
 import { QevError } from '@qevritho/shared';
 import type { CoreHandlers } from './handler-types.js';
 import type { RunManager } from './run-manager.js';
@@ -16,6 +22,8 @@ export function createRunHandlers(options: { db: Db; now: () => number; manager:
   const { manager } = options;
   const findings = new FindingsRepository(options.db, options.now);
   const projects = new ProjectsRepository(options.db, options.now);
+  const runs = new RunsRepository(options.db, options.now);
+  const agent = new AgentRepository(options.db, options.now);
 
   const handlers: CoreHandlers = {
     'runs.start': ({ projectId, environmentId }) => {
@@ -36,6 +44,20 @@ export function createRunHandlers(options: { db: Db; now: () => number; manager:
           return manager.resume(runId, {});
       }
     },
+    'runs.recent': ({ limit }) => Promise.resolve(runs.recent(limit)),
+    'runs.timeline': ({ runId, afterSeq }) => {
+      runs.get(runId);
+      return Promise.resolve(agent.listActions(runId, afterSeq));
+    },
+    'runs.plan': ({ runId }) => {
+      runs.get(runId);
+      return Promise.resolve(agent.planOf(runId) ?? null);
+    },
+    'runs.results': ({ runId }) => {
+      runs.get(runId);
+      return Promise.resolve(agent.listResults(runId));
+    },
+    'findings.get': ({ findingId }) => Promise.resolve(findings.get(findingId)),
     'findings.list': ({ projectId, runId }) => Promise.resolve(findings.list(projectId, runId)),
     'findings.setStatus': ({ findingId, status }) =>
       Promise.resolve(findings.setStatus(findingId, status)),

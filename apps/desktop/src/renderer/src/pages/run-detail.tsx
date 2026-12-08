@@ -5,13 +5,22 @@ import { Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
 import { ApprovalsCard } from '../features/runs/approvals-card';
 import { EvidenceList } from '../features/runs/evidence-list';
+import {
+  BudgetCard,
+  LiveCard,
+  PlanCard,
+  RunFindingsCard,
+  RunStepper,
+  TimelineCard,
+} from '../features/runs/live';
 import { RunControls } from '../features/runs/start-run';
 import { dateTime, RUN_OUTCOME_LABELS, RUN_STATE_LABELS } from '../features/runs/run-labels';
-import { useRun } from '../lib/queries';
+import { useRun, useTimeline } from '../lib/queries';
 
 export function RunDetailPage() {
   const { projectId = '', runId = '' } = useParams();
   const query = useRun(runId);
+  const timeline = useTimeline(runId);
   const back = (
     <Link
       to={`/projects/${projectId}`}
@@ -41,6 +50,7 @@ export function RunDetailPage() {
   const run = query.data;
   const state = RUN_STATE_LABELS[run.state];
   const outcome = run.outcome === undefined ? undefined : RUN_OUTCOME_LABELS[run.outcome];
+  const latest = timeline.data?.at(-1);
   return (
     <Page
       title={run.objective ?? 'Autonomous run'}
@@ -59,7 +69,15 @@ export function RunDetailPage() {
           {run.error}
         </p>
       )}
+      <RunStepper run={run} {...(latest === undefined ? {} : { lastPhase: latest.phase })} />
       <ApprovalsCard runId={run.id} />
+      <div className="grid grid-cols-[3fr_2fr] gap-6">
+        <LiveCard run={run} latest={latest} />
+        <BudgetCard run={run} />
+      </div>
+      <RunFindingsCard run={run} />
+      <PlanCard runId={run.id} />
+      <TimelineCard query={timeline} />
       <EvidenceList runId={run.id} />
     </Page>
   );

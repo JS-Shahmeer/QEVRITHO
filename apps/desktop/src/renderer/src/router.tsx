@@ -5,11 +5,13 @@ import { DashboardPage } from './pages/dashboard';
 import { DevUiPage } from './pages/dev-ui';
 import { DiagnosticsPage } from './pages/diagnostics';
 import { ModelsPage } from './pages/models';
-import { AgentPage, FindingsPage, ReportsPage, RunsPage } from './pages/needs-project';
+import { FindingDetailPage, FindingsPage } from './pages/findings';
+import { ReportsPage } from './pages/needs-project';
 import { NotFoundPage } from './pages/not-found';
 import { ProjectDetailPage } from './pages/project-detail';
 import { ProjectsPage } from './pages/projects';
 import { RunDetailPage } from './pages/run-detail';
+import { AgentPage, RunsPage } from './pages/runs';
 import { SettingsPage } from './pages/settings';
 
 const pages: RouteObject[] = [
@@ -20,6 +22,7 @@ const pages: RouteObject[] = [
   { path: 'agent', element: <AgentPage /> },
   { path: 'runs', element: <RunsPage /> },
   { path: 'findings', element: <FindingsPage /> },
+  { path: 'findings/:findingId', element: <FindingDetailPage /> },
   { path: 'reports', element: <ReportsPage /> },
   { path: 'models', element: <ModelsPage /> },
   { path: 'settings', element: <SettingsPage /> },

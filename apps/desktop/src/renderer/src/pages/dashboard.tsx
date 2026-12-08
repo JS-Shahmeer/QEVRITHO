@@ -1,9 +1,11 @@
-import { Cpu, ShieldCheck } from 'lucide-react';
+import { Cpu, History, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router';
 import { StatusDot } from '../components/ui/badge';
 import { Card, CardBody, CardHeader } from '../components/ui/card';
 import { DetailList, Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
-import { useAppInfo } from '../lib/queries';
+import { useAppInfo, useRecentRuns } from '../lib/queries';
+import { RunTable } from './runs';
 import { useCoreStore, type CoreStatus } from '../stores/core';
 
 const CORE_STATUS_TEXT: Record<CoreStatus, string> = {
@@ -85,20 +87,43 @@ function CoreCard() {
   );
 }
 
+function RecentRunsCard() {
+  const runs = useRecentRuns();
+  const latest = (runs.data ?? []).slice(0, 5);
+  return (
+    <Card aria-labelledby="recent-heading">
+      <CardHeader
+        id="recent-heading"
+        title="Recent runs"
+        icon={<History className="size-4 text-muted" aria-hidden="true" />}
+        actions={
+          <Link to="/runs" className="text-xs text-accent hover:underline">
+            All runs
+          </Link>
+        }
+      />
+      <CardBody>
+        {runs.isPending && <StatePanel state="loading" title="Loading runs…" />}
+        {runs.isError && <QueryErrorPanel error={runs.error} what="Runs" />}
+        {runs.isSuccess && latest.length === 0 && (
+          <StatePanel state="empty" title="No test activity yet">
+            Start a run from the AI Agent screen once a project exists.
+          </StatePanel>
+        )}
+        {latest.length > 0 && <RunTable runs={latest} />}
+      </CardBody>
+    </Card>
+  );
+}
+
 export function DashboardPage() {
   return (
-    <Page
-      title="Dashboard"
-      description="Health of this installation. Project activity appears here once projects and runs exist."
-    >
+    <Page title="Dashboard" description="Health of this installation and the latest test runs.">
       <div className="grid grid-cols-2 gap-4">
         <BridgeCard />
         <CoreCard />
       </div>
-      <StatePanel state="not-implemented" title="No test activity yet">
-        Recent runs and open findings show up here once the AI agent (work packages 13 and 14) is
-        built.
-      </StatePanel>
+      <RecentRunsCard />
     </Page>
   );
 }

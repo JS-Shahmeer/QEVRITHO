@@ -241,3 +241,47 @@ describe('FindingsRepository', () => {
     expect(findings.list(project.id, run.id)).toHaveLength(1);
   });
 });
+
+describe('RunsRepository.recent', () => {
+  it('lists runs newest first with the project name and findings seen in each run', () => {
+    const { findings, run, project, runs, evidence } = setup();
+    const later = runs.create({
+      projectId: project.id,
+      environmentId: run.environmentId,
+      mode: 'guided',
+      trigger: 'user',
+    });
+    const [a, b] = evidence(2).map((e) => e.id);
+    const base = {
+      category: 'console' as const,
+      severity: 'low' as const,
+      confidence: 'confirmed' as const,
+      oracleLevel: 1 as const,
+      description: 'The page logged an error.',
+      reproSteps: ['Open /'],
+    };
+    findings.record({
+      projectId: project.id,
+      runId: run.id,
+      fingerprint: 'fp-one-aaaa',
+      title: 'One',
+      evidenceIds: [a ?? ''],
+      ...base,
+    });
+    // The same problem seen twice in a run counts once.
+    findings.record({
+      projectId: project.id,
+      runId: run.id,
+      fingerprint: 'fp-one-aaaa',
+      title: 'One',
+      evidenceIds: [b ?? ''],
+      ...base,
+    });
+
+    const recent = runs.recent(10);
+    expect(recent.map((r) => r.id)).toEqual([later.id, run.id]);
+    expect(recent[0]).toMatchObject({ projectName: 'Shop', findingCount: 0, mode: 'guided' });
+    expect(recent[1]).toMatchObject({ projectName: 'Shop', findingCount: 1 });
+    expect(runs.recent(1)).toHaveLength(1);
+  });
+});

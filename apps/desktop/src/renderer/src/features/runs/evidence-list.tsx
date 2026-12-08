@@ -140,20 +140,33 @@ function OtherEvidence({ item }: { item: Evidence }) {
 }
 
 /** Everything a run captured: screenshots first, then text you can open, then other files. */
-export function EvidenceList({ runId }: { runId: string }) {
+/** A run's evidence; `only` narrows it to the given ids (a finding's evidence). */
+export function EvidenceList({
+  runId,
+  only,
+  title = 'Evidence',
+}: {
+  runId: string;
+  only?: readonly string[];
+  title?: string;
+}) {
   const query = useEvidence(runId);
-  const items = query.data ?? [];
+  const all = query.data ?? [];
+  const items = only === undefined ? all : all.filter((e) => only.includes(e.id));
   const visual = items.filter((e) => e.kind === 'screenshot' || e.kind === 'video');
   const text = items.filter((e) => TEXT_KINDS.has(e.kind));
   const other = items.filter((e) => !visual.includes(e) && !text.includes(e));
   return (
     <Card aria-labelledby="evidence-heading">
-      <CardHeader id="evidence-heading" title="Evidence" />
+      <CardHeader id="evidence-heading" title={title} />
       <CardBody className="space-y-4">
         {query.isPending && <StatePanel state="loading" title="Loading evidence…" />}
         {query.isError && <QueryErrorPanel error={query.error} what="Evidence" />}
         {query.isSuccess && items.length === 0 && (
-          <StatePanel state="empty" title="No evidence for this run" />
+          <StatePanel
+            state="empty"
+            title={only === undefined ? 'No evidence for this run' : 'No evidence in this run'}
+          />
         )}
         {visual.length > 0 && (
           <div className="grid grid-cols-2 gap-4">

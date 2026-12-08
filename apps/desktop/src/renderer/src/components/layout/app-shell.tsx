@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router';
+import { useRunEvents } from '../../lib/queries';
 import { startCoreStatusSync } from '../../stores/core';
 import { TooltipProvider } from '../ui/tooltip';
 import { CommandPalette } from './command-palette';
@@ -9,6 +10,7 @@ import { TopBar } from './top-bar';
 
 export function AppShell() {
   useEffect(() => startCoreStatusSync(), []);
+  useRunEvents();
 
   return (
     <TooltipProvider>

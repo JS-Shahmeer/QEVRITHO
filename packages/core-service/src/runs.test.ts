@@ -306,6 +306,35 @@ describe('agent runs in the core (real browser)', () => {
       expect(events.some(([t]) => t === 'run.state')).toBe(true);
       expect(events.some(([t]) => t === 'run.action')).toBe(true);
       expect(events.some(([t]) => t === 'run.finding')).toBe(true);
+      expect(events.some(([t]) => t === 'run.screencast')).toBe(true);
+
+      // Reopening the finished run reads the same data the live screen showed.
+      const recent = await request<{ id: string; findingCount: number; projectName: string }[]>(
+        'runs.recent',
+        { limit: 10 },
+      );
+      expect(recent.find((r) => r.id === run.id)).toMatchObject({
+        findingCount: findings.length,
+      });
+      const timeline = await request<{ seq: number }[]>('runs.timeline', { runId: run.id });
+      expect(timeline.length).toBeGreaterThan(0);
+      expect(timeline.map((a) => a.seq)).toEqual(
+        [...timeline.map((a) => a.seq)].sort((a, b) => a - b),
+      );
+      const later = await request<unknown[]>('runs.timeline', {
+        runId: run.id,
+        afterSeq: timeline.at(-1)?.seq ?? 0,
+      });
+      expect(later).toEqual([]);
+      const plan = await request<{ scenarios: unknown[] } | null>('runs.plan', { runId: run.id });
+      expect(plan?.scenarios.length).toBeGreaterThan(0);
+      const results = await request<unknown[]>('runs.results', { runId: run.id });
+      expect(results.length).toBe(agent.listResults(run.id).length);
+      const first = findings[0];
+      if (first !== undefined) {
+        const one = await request<Finding>('findings.get', { findingId: first.id });
+        expect(one.id).toBe(first.id);
+      }
     },
     RUN_TIMEOUT,
   );

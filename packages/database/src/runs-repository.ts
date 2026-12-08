@@ -14,9 +14,16 @@ import {
   type TestRun,
 } from '@qevritho/contracts';
 import { newId, QevError } from '@qevritho/shared';
-import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { Db } from './database.js';
-import { environments, evidence, projects, runStateTransitions, testRuns } from './schema.js';
+import {
+  environments,
+  evidence,
+  findingOccurrences,
+  projects,
+  runStateTransitions,
+  testRuns,
+} from './schema.js';
 
 type RunRow = typeof testRuns.$inferSelect;
 type EvidenceRow = typeof evidence.$inferSelect;
@@ -251,6 +258,38 @@ export class RunsRepository {
       .orderBy(desc(testRuns.createdAt), desc(testRuns.id))
       .all()
       .map(toRun);
+  }
+
+  /** Recent runs across projects, newest first, with project name and findings seen in the run. */
+  recent(limit: number): (TestRun & { projectName: string; findingCount: number })[] {
+    const rows = this.db
+      .select({ run: testRuns, projectName: projects.name })
+      .from(testRuns)
+      .innerJoin(projects, eq(projects.id, testRuns.projectId))
+      .orderBy(desc(testRuns.createdAt), desc(testRuns.id))
+      .limit(limit)
+      .all();
+    const counts = new Map<string, number>();
+    if (rows.length > 0) {
+      for (const row of this.db
+        .select({ runId: findingOccurrences.runId, findingId: findingOccurrences.findingId })
+        .from(findingOccurrences)
+        .where(
+          inArray(
+            findingOccurrences.runId,
+            rows.map((r) => r.run.id),
+          ),
+        )
+        .groupBy(findingOccurrences.runId, findingOccurrences.findingId)
+        .all()) {
+        counts.set(row.runId, (counts.get(row.runId) ?? 0) + 1);
+      }
+    }
+    return rows.map((r) => ({
+      ...toRun(r.run),
+      projectName: r.projectName,
+      findingCount: counts.get(r.run.id) ?? 0,
+    }));
   }
 
   get(runId: string): TestRun {

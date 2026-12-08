@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Work package 13 acceptance in the app: a run started from the project page explores a local shop
- * with seeded bugs in a real browser, reports them, and keeps the test login out of every file.
+ * Work packages 13 and 14 acceptance in the app: a run started from the project page explores a
+ * local shop with seeded bugs in a real browser, reports them, keeps the test login out of every
+ * file, and can be reopened from the run history with its findings and evidence.
  */
 const mainEntry = join(import.meta.dirname, '..', 'out', 'main', 'index.js');
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -141,6 +142,38 @@ test('starts a run from the project page and reports the seeded bugs', async () 
   expect(titles).toMatch(/Script error on \/products/);
   expect(titles).toMatch(/Page not available \(404\)/);
   expect(findings.every((f) => f.evidenceIds.length > 0)).toBe(true);
+
+  // Work package 14: the run page shows what the agent did and what it found.
+  await expect(page.getByTestId('run-stepper')).toBeVisible();
+  await expect(page.getByTestId('timeline').locator('li').first()).toBeVisible();
+  await expect(page.getByTestId('plan-scenarios')).toBeVisible();
+  await expect(page.getByTestId('finding-rows').getByRole('link')).toHaveCount(findings.length);
+
+  // Reopening the finished run from the history shows the same data.
+  const nav = page.getByRole('navigation');
+  await nav.getByRole('link', { name: 'Test Runs', exact: true }).click();
+  const table = page.getByTestId('run-table');
+  await expect(table).toContainText('Run shop');
+  await table.getByRole('link', { name: 'The product list' }).click();
+  await expect(page.getByRole('heading', { name: 'The product list', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('finding-rows').getByRole('link')).toHaveCount(findings.length);
+
+  // A finding opens with its evidence, and the user can triage it.
+  await page.getByTestId('finding-rows').getByRole('link').first().click();
+  await expect(page.getByRole('heading', { name: /^QEV-\d{4}: /, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Steps to reproduce' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Evidence (latest run)' })).toBeVisible();
+  const status = page.getByLabel('Status');
+  await status.selectOption('triaged');
+  await expect(status).toHaveValue('triaged');
+  await expect(status).toBeEnabled();
+
+  // The Findings screen lists the project's open findings; the agent screen offers a new run.
+  await nav.getByRole('link', { name: 'Findings', exact: true }).click();
+  await expect(page.getByTestId('finding-rows').getByRole('link')).toHaveCount(findings.length);
+  await nav.getByRole('link', { name: 'AI Agent', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Start run' })).toBeEnabled();
+  await expect(page.getByText('No run is active')).toBeVisible();
 
   // The saved password is nowhere on disk in plain text. Close the app first: Windows locks the
   // database file while it is open.
