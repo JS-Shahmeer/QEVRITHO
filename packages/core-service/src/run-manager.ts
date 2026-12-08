@@ -111,6 +111,10 @@ export function workerEngineFactory(options: {
           scope: request.scope,
           options: { toolsDir: options.toolsDir },
         });
+        // Low-rate frames for the live agent screen. Passive, and not one of the agent's actions.
+        await host
+          .act(sessionId, 'browser.screencast', { action: 'start', fps: 2 })
+          .catch(() => undefined);
         return {
           act: (capability, input, signal) => host.act(sessionId, capability, input, signal),
           close: () => host.closeSession(sessionId).catch(() => undefined),

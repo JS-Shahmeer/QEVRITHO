@@ -12,6 +12,7 @@ import {
 } from './ai.js';
 import { Id, RiskClass, Timestamp } from './common.js';
 import { CoreHealth } from './rpc.js';
+import { AgentActionRecord, TestPlanDetail, TestResultRecord } from './agent.js';
 import { Evidence, Finding, FindingStatus } from './finding.js';
 import {
   CredentialSummary,
@@ -39,6 +40,13 @@ import { RunControlAction, RunStartInput, RunState, TestRun } from './run.js';
  */
 
 const Empty = z.object({}).strict();
+
+/** A run with the name of its project, for lists that span projects. */
+export const RunListItem = TestRun.extend({
+  projectName: z.string(),
+  findingCount: z.number().int().nonnegative(),
+});
+export type RunListItem = z.infer<typeof RunListItem>;
 
 export const ApprovalKind = z.enum(['plan', 'action', 'scan', 'fix']);
 export const ApprovalStatus = z.enum(['pending', 'approved', 'rejected', 'expired']);
@@ -195,6 +203,19 @@ export const IPC_CHANNELS = {
   'runs.list': channel(z.object({ projectId: Id }), z.array(TestRun)),
   'runs.get': channel(z.object({ runId: Id }), TestRun),
   'runs.control': channel(z.object({ runId: Id, action: RunControlAction }), TestRun),
+  /** Recent runs across all projects, newest first (Test Runs and AI Agent screens). */
+  'runs.recent': channel(
+    z.object({ limit: z.number().int().min(1).max(500).default(100) }),
+    z.array(RunListItem),
+  ),
+  /** The agent's timeline for a run, oldest first; `afterSeq` returns only newer entries. */
+  'runs.timeline': channel(
+    z.object({ runId: Id, afterSeq: z.number().int().min(-1).default(-1) }),
+    z.array(AgentActionRecord),
+  ),
+  'runs.plan': channel(z.object({ runId: Id }), TestPlanDetail.nullable()),
+  /** Test results with their steps, in the order they ran (reruns included). */
+  'runs.results': channel(z.object({ runId: Id }), z.array(TestResultRecord)),
 
   'evidence.list': channel(z.object({ runId: Id }), z.array(Evidence)),
   /** Text evidence (logs, snapshots, redacted HAR) for display, cut to `EVIDENCE_TEXT_LIMIT`. */
@@ -208,6 +229,7 @@ export const IPC_CHANNELS = {
   'approvals.decide': channel(ApprovalDecision, Approval),
 
   'findings.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(Finding)),
+  'findings.get': channel(z.object({ findingId: Id }), Finding),
   'findings.setStatus': channel(z.object({ findingId: Id, status: FindingStatus }), Finding),
 } as const;
 
