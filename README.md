@@ -4,7 +4,7 @@
 
 QEVRITHO is a local-first desktop application (Windows first) that uses AI to explore applications like a real user, plan and run real tests through specialized engines (Playwright first), investigate failures and report evidence-backed findings.
 
-> **Status: Phase 1 (Milestone 1) in progress.** Architecture approved on 2026-12-01. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> **Status: Phase 1 (Milestone 1) built; acceptance on a clean Windows 11 machine pending.** See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Development
 
@@ -13,6 +13,10 @@ Requirements: Node.js 22.13+ and pnpm 10 (`corepack enable` installs the pinned 
 ```sh
 pnpm install
 pnpm verify   # format, lint, type-check, test, build, module boundaries, repo conventions
+pnpm --filter @qevritho/desktop dev        # run the app with hot reload
+pnpm test:e2e                              # end-to-end tests against the built app
+pnpm eval                                  # agent eval on the fixture sites (ANTHROPIC_API_KEY for Claude)
+pnpm --filter @qevritho/desktop package    # Windows installer, after `pnpm build`
 ```
 
 ## Documentation
