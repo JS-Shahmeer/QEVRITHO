@@ -169,7 +169,7 @@ export class FakeSession implements AgentEngineSession {
         return Promise.resolve(ok({}));
       case 'browser.expect': {
         const kind = String(args['kind']);
-        const value = String(args['value'] ?? '');
+        const value = typeof args['value'] === 'string' ? args['value'] : '';
         const p = page();
         const passed =
           kind === 'titleContains'

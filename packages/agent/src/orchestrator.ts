@@ -867,14 +867,13 @@ export class AgentRun {
     }
 
     // Risk is set by the safety rules from the steps, never by the AI.
-    const planned: ScenarioDocument[] = [];
-    for (const doc of docs) {
-      const assessed = this.#assess(doc);
-      if (assessed.blocked !== undefined) {
-        this.#note(`Left out "${doc.title}": ${assessed.blocked}`, 'blocked');
-        continue;
-      }
-      planned.push(withRisk(doc, assessed.risk));
+    let planned = this.#withinRules(docs);
+    if (planned.length === 0 && answer !== undefined) {
+      this.#note(
+        'Nothing in the AI plan can run within the safety rules; using the basic page checks.',
+      );
+      planned = this.#withinRules(smokePlan(this.#cp.pages, ctx));
+      summary = `Check that each of the pages found opens cleanly: right title, no console errors, no failed requests.`;
     }
     if (planned.length === 0) {
       throw new RunFailure('No test scenario could be planned within the safety rules.');
@@ -889,6 +888,19 @@ export class AgentRun {
     this.#note(`Planned ${String(planned.length)} scenarios.`);
     this.#phase = 'approve';
     this.#save();
+  }
+
+  #withinRules(docs: readonly ScenarioDocument[]): ScenarioDocument[] {
+    const planned: ScenarioDocument[] = [];
+    for (const doc of docs) {
+      const assessed = this.#assess(doc);
+      if (assessed.blocked !== undefined) {
+        this.#note(`Left out "${doc.title}": ${assessed.blocked}`, 'blocked');
+        continue;
+      }
+      planned.push(withRisk(doc, assessed.risk));
+    }
+    return planned;
   }
 
   #assess(doc: ScenarioDocument): {
@@ -1007,7 +1019,9 @@ export class AgentRun {
 
   #addFailure(index: number, doc: ScenarioDocument, outcome: ScenarioOutcome): void {
     const failure = outcome.failure;
-    if (failure === undefined) return;
+    // Console and network checks are reported through the signals they found (one finding per
+    // problem), not as a second finding for the check itself.
+    if (failure === undefined || failure.kind === 'issues') return;
     const step = doc.steps[failure.stepIndex];
     const key = fingerprint([
       'assert',
@@ -1021,9 +1035,9 @@ export class AgentRun {
     this.#cp.candidates.push({
       key,
       kind: 'assertion',
-      // Built-in checks (console, requests) are universal; the scenario's own checks are heuristic.
-      oracleLevel: failure.kind === 'issues' ? 1 : 2,
-      category: failure.kind === 'issues' ? 'console' : findingCategoryOf(doc.category),
+      // The scenario's own checks are a heuristic oracle (level 2): at most "likely".
+      oracleLevel: 2,
+      category: findingCategoryOf(doc.category),
       severity: 'medium',
       title: `${doc.title}: ${step === undefined ? 'check failed' : describeStep(step)} failed`,
       description: `While running "${doc.title}", the check "${step === undefined ? '' : describeStep(step)}" failed.`,

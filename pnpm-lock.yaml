@@ -138,6 +138,9 @@ importers:
 
   packages/core-service:
     dependencies:
+      '@qevritho/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@qevritho/ai-providers':
         specifier: workspace:*
         version: link:../ai-providers
@@ -147,6 +150,12 @@ importers:
       '@qevritho/database':
         specifier: workspace:*
         version: link:../database
+      '@qevritho/engine-browser':
+        specifier: workspace:*
+        version: link:../engine-browser
+      '@qevritho/engine-sdk':
+        specifier: workspace:*
+        version: link:../engine-sdk
       '@qevritho/evidence':
         specifier: workspace:*
         version: link:../evidence

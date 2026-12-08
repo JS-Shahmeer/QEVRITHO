@@ -23,6 +23,8 @@ export interface SafetyService {
   gateFor(projectId: string, environmentId: string, budget?: BudgetMeter): SafetyGate;
   /** Records an approval request and shows it in the app. */
   requestApproval(input: ApprovalCreateInput): Approval;
+  /** Called after the user decides any approval. Returns a function that stops listening. */
+  onDecided(listener: (approval: Approval) => void): () => void;
 }
 
 /**
@@ -37,6 +39,7 @@ export function createSafetyHandlers(options: SafetyHandlerOptions): {
   const projects = new ProjectsRepository(db, now);
   const approvals = new ApprovalsRepository(db, now);
   const audit = new AuditRepository(db, undefined, now);
+  const listeners = new Set<(approval: Approval) => void>();
 
   const service: SafetyService = {
     gateFor(projectId, environmentId, budget) {
@@ -68,6 +71,12 @@ export function createSafetyHandlers(options: SafetyHandlerOptions): {
       emit('approval.requested', approval);
       return approval;
     },
+    onDecided(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 
   const handlers: CoreHandlers = {
@@ -96,6 +105,7 @@ export function createSafetyHandlers(options: SafetyHandlerOptions): {
         targetId: approval.runId,
         details: { approvalId: approval.id, risk: approval.risk },
       });
+      for (const listener of listeners) listener(approval);
       return Promise.resolve(approval);
     },
   };

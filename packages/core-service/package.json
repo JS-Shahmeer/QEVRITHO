@@ -18,9 +18,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@qevritho/agent": "workspace:*",
     "@qevritho/ai-providers": "workspace:*",
     "@qevritho/contracts": "workspace:*",
     "@qevritho/database": "workspace:*",
+    "@qevritho/engine-browser": "workspace:*",
+    "@qevritho/engine-sdk": "workspace:*",
     "@qevritho/evidence": "workspace:*",
     "@qevritho/safety": "workspace:*",
     "@qevritho/shared": "workspace:*",

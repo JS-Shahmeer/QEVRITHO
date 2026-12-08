@@ -3,6 +3,7 @@ import { Id } from './common.js';
 import { CredentialSummary } from './project.js';
 import { ProviderHealth, ProviderKind } from './ai.js';
 import { EvidenceKind } from './finding.js';
+import { RunStartInput, TestRun } from './run.js';
 import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } from './ipc.js';
 
 /**
@@ -11,6 +12,18 @@ import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } fro
  * time. These channels are NOT in `IPC_CHANNELS`, so the renderer can never call them.
  */
 const Ciphertext = z.base64().max(40_000);
+
+/** Values main decrypted for one run. Never stored by the core, never sent to the AI. */
+export const RunSecrets = z
+  .object({
+    apiKey: z.string().min(1).max(4096).optional(),
+    login: z
+      .object({ username: z.string().min(1).max(256), password: z.string().min(1).max(1024) })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type RunSecrets = z.infer<typeof RunSecrets>;
 
 export const CORE_CHANNELS = {
   'vault.store': {
@@ -71,6 +84,27 @@ export const CORE_CHANNELS = {
   'evidence.locate': {
     req: z.object({ evidenceId: Id }).strict(),
     res: z.object({ path: z.string().min(1), mime: z.string(), kind: EvidenceKind }),
+  },
+  /**
+   * Which vault secrets a run on this environment needs: the AI provider's key (for the default
+   * role) and the first usable test login. Main decrypts them and passes them to `runs.begin`.
+   */
+  'runs.secretsFor': {
+    req: z.object({ environmentId: Id }).strict(),
+    res: z.object({
+      provider: z.object({ providerId: Id, kind: ProviderKind, secretId: Id }).nullable(),
+      login: z.object({ usernameSecretId: Id, passwordSecretId: Id }).nullable(),
+    }),
+  },
+  /** Starts a run with the secrets main just decrypted. The core keeps them only while it runs. */
+  'runs.begin': {
+    req: z.object({ input: RunStartInput, secrets: RunSecrets }).strict(),
+    res: TestRun,
+  },
+  /** Resumes a paused run, or one the app was closed during, with freshly decrypted secrets. */
+  'runs.resume': {
+    req: z.object({ runId: Id, secrets: RunSecrets }).strict(),
+    res: TestRun,
   },
 } as const;
 

@@ -25,6 +25,7 @@ export interface EvidenceService {
     artifactsDir: string,
     drafts: readonly EvidenceDraft[],
     redactor?: Redactor,
+    link?: { testResultId?: string; stepResultId?: string },
   ): Promise<Evidence[]>;
 }
 
@@ -91,7 +92,7 @@ export function createEvidenceHandlers(options: EvidenceHandlerOptions): {
   };
 
   const service: EvidenceService = {
-    ingest: async (runId, artifactsDir, drafts, redactor = defaultRedactor) => {
+    ingest: async (runId, artifactsDir, drafts, redactor = defaultRedactor, link = {}) => {
       const { projectDataDir } = runs.projectDataDirOf(runId);
       const stored = await ingestEvidence({
         dataDir: requireDataDir(),
@@ -100,7 +101,10 @@ export function createEvidenceHandlers(options: EvidenceHandlerOptions): {
         drafts,
         redactor,
       });
-      return runs.recordEvidence(runId, stored);
+      return runs.recordEvidence(
+        runId,
+        stored.map((item) => ({ ...item, ...link })),
+      );
     },
   };
 

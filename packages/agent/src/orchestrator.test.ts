@@ -152,9 +152,9 @@ describe('AgentRun without an AI (rules only)', () => {
     expect(store.actions.some((a) => a.status === 'not reproduced')).toBe(true);
   });
 
-  it('fails the run when the site cannot be opened', async () => {
-    const { store, run } = setup({ pages: {} });
-    // Every page 404s: nothing to explore is still a page, so make navigation fail instead.
+  it('fails the run when no page of the site can be opened', async () => {
+    const store = new MemoryStore();
+    // The base address is outside the confirmed scope, so not even the first page may open.
     const outcome = await new AgentRun({
       config: {
         runId: 'r',
@@ -169,7 +169,6 @@ describe('AgentRun without an AI (rules only)', () => {
     expect(outcome).toBe('error');
     expect(store.current).toBe('failed');
     expect(store.outcome?.outcome).toBe('error');
-    void run;
   });
 });
 
