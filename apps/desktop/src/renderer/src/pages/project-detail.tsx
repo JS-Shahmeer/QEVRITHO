@@ -91,7 +91,7 @@ export function ProjectDetailPage() {
           <EnvironmentCard key={env.id} env={env} canDelete={environments.length > 1} />
         ))}
       </div>
-      <RunsCard projectId={project.id} />
+      <RunsCard projectId={project.id} environments={environments} />
 
       {dialog === 'edit' && (
         <EditProjectDialog

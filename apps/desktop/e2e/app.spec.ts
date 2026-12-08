@@ -115,14 +115,13 @@ test('rejects a schema-invalid payload on a real channel', async () => {
   expect(result.error?.kind).toBe('validation');
 });
 
-test('reports unimplemented channels honestly', async () => {
+test('run control on an unknown run says so', async () => {
   const result = await rawInvoke('runs.control', {
     runId: '01J00000000000000000000099',
-    action: 'pause',
+    action: 'stop',
   });
   expect(result.ok).toBe(false);
-  expect(result.error?.kind).toBe('unavailable');
-  expect(result.error?.message).toMatch(/^Not implemented yet/);
+  expect(result.error?.kind).toBe('not_found');
 });
 
 test('blocks navigation away from the app', async () => {

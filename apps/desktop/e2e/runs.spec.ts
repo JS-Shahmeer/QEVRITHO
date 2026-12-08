@@ -1,0 +1,147 @@
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * Work package 13 acceptance in the app: a run started from the project page explores a local shop
+ * with seeded bugs in a real browser, reports them, and keeps the test login out of every file.
+ */
+const mainEntry = join(import.meta.dirname, '..', 'out', 'main', 'index.js');
+const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+const PASSWORD = 'E2E-RUN-PASSWORD-MUST-NOT-LEAK-73';
+
+let app: ElectronApplication;
+let page: Page;
+let userDataDir: string;
+let shop: Server;
+let shopUrl = '';
+
+type Envelope = { ok: boolean; data?: unknown; error?: { kind: string; message: string } };
+
+function rawInvoke(channel: string, payload: unknown): Promise<Envelope> {
+  return page.evaluate(
+    async ([c, p]) => {
+      const bridge = (
+        globalThis as unknown as {
+          qevritho: { invoke: (c: string, p: unknown) => Promise<unknown> };
+        }
+      ).qevritho;
+      return (await bridge.invoke(c, p)) as Envelope;
+    },
+    [channel, payload] as const,
+  );
+}
+
+function filesContaining(dir: string, needle: string): string[] {
+  const hits: string[] = [];
+  const walk = (d: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const full = join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && readFileSync(full).includes(needle)) hits.push(full);
+    }
+  };
+  walk(dir);
+  return hits;
+}
+
+const html = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body>${body}</body></html>`;
+
+test.beforeAll(async () => {
+  shop = createServer((req, res) => {
+    const send = (status: number, body: string) => {
+      res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(body);
+    };
+    if (req.url === '/') {
+      send(
+        200,
+        html(
+          'Run Shop',
+          '<nav><a href="/products">Products</a> <a href="/old">Old offers</a></nav><h1>Run Shop</h1>',
+        ),
+      );
+    } else if (req.url === '/products') {
+      send(200, html('Products', '<h1>Products</h1><script>window.cart.total()</script>'));
+    } else {
+      send(404, html('Not found', '<h1>Not found</h1>'));
+    }
+  });
+  await new Promise<void>((resolve) => shop.listen(0, '127.0.0.1', resolve));
+  shopUrl = `http://127.0.0.1:${String((shop.address() as AddressInfo).port)}`;
+
+  userDataDir = mkdtempSync(join(tmpdir(), 'qev-e2e-runs-'));
+  app = await electron.launch({
+    args: [...(isRoot ? ['--no-sandbox'] : []), mainEntry],
+    env: { ...process.env, QEV_LOG_LEVEL: 'warn', QEV_USER_DATA_DIR: userDataDir },
+  });
+  page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+});
+
+test.afterAll(async () => {
+  await app.close().catch(() => undefined);
+  await new Promise((resolve) => shop.close(resolve));
+});
+
+test('starts a run from the project page and reports the seeded bugs', async () => {
+  test.setTimeout(240_000);
+  const created = await rawInvoke('projects.create', {
+    name: 'Run shop',
+    environment: { name: 'Local', kind: 'staging', baseUrl: `${shopUrl}/` },
+  });
+  expect(created.ok).toBe(true);
+  const { project, environment } = created.data as {
+    project: { id: string };
+    environment: { id: string };
+  };
+  await rawInvoke('scope.attest', {
+    environmentId: environment.id,
+    allowedOrigins: [shopUrl],
+    confirmAuthorized: true,
+  });
+  const login = await rawInvoke('credentials.set', {
+    environmentId: environment.id,
+    label: 'Test user',
+    username: 'qa@example.test',
+    password: PASSWORD,
+  });
+  expect(login.ok).toBe(true);
+
+  await page.evaluate((id) => {
+    (globalThis as unknown as { location: { hash: string } }).location.hash = `#/projects/${id}`;
+  }, project.id);
+  await expect(page.getByRole('heading', { name: 'Run shop', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a test run' });
+  await dialog.getByLabel('What to focus on (optional)').fill('The product list');
+  await dialog.getByRole('button', { name: 'Start run' }).click();
+
+  // The run page follows the run to its end.
+  await expect(page.getByRole('heading', { name: 'The product list', level: 1 })).toBeVisible();
+  await expect(page.getByText('Completed', { exact: true })).toBeVisible({ timeout: 200_000 });
+  await expect(page.getByText('Issues found', { exact: true })).toBeVisible();
+
+  const runId = /#\/projects\/\w+\/runs\/(\w+)/.exec(page.url())?.[1] ?? '';
+  const findings = (await rawInvoke('findings.list', { projectId: project.id, runId })).data as {
+    title: string;
+    evidenceIds: string[];
+  }[];
+  const titles = findings.map((f) => f.title).join('\n');
+  expect(titles).toMatch(/Script error on \/products/);
+  expect(titles).toMatch(/Page not available \(404\)/);
+  expect(findings.every((f) => f.evidenceIds.length > 0)).toBe(true);
+
+  // The saved password is nowhere on disk in plain text.
+  expect(filesContaining(userDataDir, PASSWORD)).toEqual([]);
+});

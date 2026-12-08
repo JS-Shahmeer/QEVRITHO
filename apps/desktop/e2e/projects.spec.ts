@@ -133,12 +133,19 @@ test('a run cannot start until the environment is authorized', async () => {
   await expect(safety).toContainText(/Deleting or cancelling\s*asks first/);
   await expect(safety).toContainText(/checking out\s*blocked/);
 
-  // Past the gate; the agent that runs tests arrives in work package 13.
-  const passed = await rawInvoke('runs.start', start);
-  expect(passed.error).toEqual({
-    kind: 'unavailable',
-    message: 'Not implemented yet (planned in work package 13).',
-  });
+  // Past the gate the run starts; stop it straight away (the address is not a real site).
+  const passed = (await rawInvoke('runs.start', start)) as {
+    ok: boolean;
+    data: { id: string; state: string };
+  };
+  expect(passed.ok).toBe(true);
+  expect(passed.data.state).toBe('queued');
+  const stopped = (await rawInvoke('runs.control', {
+    runId: passed.data.id,
+    action: 'stop',
+  })) as { ok: boolean; data: { state: string } };
+  expect(stopped.ok).toBe(true);
+  expect(stopped.data.state).toBe('cancelled');
 });
 
 test('two projects stay isolated, and deleting one needs its exact name', async () => {

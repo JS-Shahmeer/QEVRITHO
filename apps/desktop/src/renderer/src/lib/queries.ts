@@ -1,4 +1,4 @@
-import type { IpcChannel, IpcRequest } from '@qevritho/contracts';
+import { isTerminalRunState, type IpcChannel, type IpcRequest } from '@qevritho/contracts';
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IpcError, invoke } from './ipc';
 
@@ -92,8 +92,16 @@ export function useRuns(projectId: string) {
   });
 }
 
+/** A run; refreshed every 2 s while it is active (live updates arrive in work package 14). */
 export function useRun(runId: string) {
-  return useQuery({ queryKey: ['runs.get', runId], queryFn: () => invoke('runs.get', { runId }) });
+  return useQuery({
+    queryKey: ['runs.get', runId],
+    queryFn: () => invoke('runs.get', { runId }),
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      return state === undefined || isTerminalRunState(state) ? false : 2_000;
+    },
+  });
 }
 
 export function useEvidence(runId: string) {

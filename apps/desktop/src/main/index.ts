@@ -21,6 +21,7 @@ import {
   type IpcHandlers,
 } from './ipc-gateway.js';
 import { testProvider } from './provider-test.js';
+import { controlRun, startRun } from './run-start.js';
 import { SecretVault } from './secret-vault.js';
 import {
   isInsideProjectsDir,
@@ -217,8 +218,10 @@ function registerIpc(): void {
       'secrets.list': () => vault.list(),
       'credentials.set': (request) => vault.setTestLogin(request),
       'providers.test': ({ providerId }) => testProvider(core, vault, providerId),
-      // Served by the core service. `runs.start` only checks the scope gate so far; runs are listed
-      // read-only until the orchestrator (work package 13) starts them.
+      // Starting and resuming a run need the AI key and test login, which only main can decrypt.
+      'runs.start': (request) => startRun(core, vault, request),
+      'runs.control': (request) => controlRun(core, vault, request),
+      // Served by the core service.
       ...forwardToCore([
         'projects.list',
         'projects.get',
@@ -232,7 +235,6 @@ function registerIpc(): void {
         'scope.get',
         'scope.attest',
         'scope.setPermissions',
-        'runs.start',
         'runs.list',
         'runs.get',
         'evidence.list',
@@ -245,12 +247,9 @@ function registerIpc(): void {
         'providers.assignments',
         'providers.assignModel',
         'providers.usage',
+        'findings.list',
+        'findings.setStatus',
       ]),
-    },
-    plannedIn: {
-      'runs.control': 'work package 13',
-      'findings.list': 'work package 14',
-      'findings.setStatus': 'work package 14',
     },
   });
   ipcMain.handle(INVOKE_CHANNEL, handler);
