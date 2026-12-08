@@ -1,9 +1,11 @@
+import { isTerminalRunState } from '@qevritho/contracts';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Badge } from '../components/ui/badge';
 import { Page } from '../components/ui/page';
 import { QueryErrorPanel, StatePanel } from '../components/ui/state-panel';
 import { ApprovalsCard } from '../features/runs/approvals-card';
+import { ReportsCard } from '../features/reports/reports-card';
 import { EvidenceList } from '../features/runs/evidence-list';
 import {
   BudgetCard,
@@ -76,6 +78,7 @@ export function RunDetailPage() {
         <BudgetCard run={run} />
       </div>
       <RunFindingsCard run={run} />
+      {isTerminalRunState(run.state) && <ReportsCard run={run} />}
       <PlanCard runId={run.id} />
       <TimelineCard query={timeline} />
       <EvidenceList runId={run.id} />

@@ -21,6 +21,7 @@ import {
   type IpcHandlers,
 } from './ipc-gateway.js';
 import { testProvider } from './provider-test.js';
+import { exportReport } from './report-export.js';
 import { controlRun, startRun } from './run-start.js';
 import { SecretVault } from './secret-vault.js';
 import {
@@ -186,6 +187,48 @@ function hardenSession(): void {
   }
 }
 
+/**
+ * Prints a report file to PDF. The window has its own in-memory session that refuses every request
+ * except the file itself and its embedded images, and it runs no JavaScript.
+ */
+async function printReportToPdf(htmlPath: string): Promise<Buffer> {
+  if (!isInsideProjectsDir(app.getPath('userData'), htmlPath)) {
+    throw new Error('The report is not in the data folder.');
+  }
+  const printSession = session.fromPartition('qev-report-print');
+  printSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !/^(file|data):/.test(details.url) });
+  });
+  printSession.setPermissionRequestHandler((_contents, _permission, callback) => {
+    callback(false);
+  });
+  const window = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      session: printSession,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      javascript: false,
+      spellcheck: false,
+    },
+  });
+  try {
+    await window.loadFile(htmlPath);
+    return await window.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
+  } finally {
+    window.destroy();
+  }
+}
+
+/** `reports.show`: reveals a report file in the system file manager. */
+async function showReport(reportId: string): Promise<{ shown: boolean }> {
+  const { path } = (await core.request('reports.locate', { reportId })) as { path: string };
+  if (!isInsideProjectsDir(app.getPath('userData'), path)) return { shown: false };
+  shell.showItemInFolder(path);
+  return { shown: true };
+}
+
 // Secrets are encrypted and decrypted only here in main; the core stores ciphertext (ADR-012).
 const vault = new SecretVault(electronCipher, core);
 
@@ -221,6 +264,13 @@ function registerIpc(): void {
       // Starting and resuming a run need the AI key and test login, which only main can decrypt.
       'runs.start': (request) => startRun(core, vault, request),
       'runs.control': (request) => controlRun(core, vault, request),
+      // Redacting a report needs the environment's secrets; a PDF is printed here.
+      'reports.export': (request) =>
+        exportReport(
+          { core, vault, appVersion: app.getVersion(), printToPdf: printReportToPdf },
+          request,
+        ),
+      'reports.show': ({ reportId }) => showReport(reportId),
       // Served by the core service.
       ...forwardToCore([
         'projects.list',
@@ -254,6 +304,7 @@ function registerIpc(): void {
         'findings.list',
         'findings.get',
         'findings.setStatus',
+        'reports.list',
       ]),
     },
   });

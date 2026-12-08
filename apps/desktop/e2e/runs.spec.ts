@@ -12,9 +12,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Work packages 13 and 14 acceptance in the app: a run started from the project page explores a
+ * Work packages 13 to 15 acceptance in the app: a run started from the project page explores a
  * local shop with seeded bugs in a real browser, reports them, keeps the test login out of every
- * file, and can be reopened from the run history with its findings and evidence.
+ * file, can be reopened from the run history with its findings and evidence, and exports HTML,
+ * PDF and JSON reports.
  */
 const mainEntry = join(import.meta.dirname, '..', 'out', 'main', 'index.js');
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -175,7 +176,51 @@ test('starts a run from the project page and reports the seeded bugs', async () 
   await expect(page.getByRole('button', { name: 'Start run' })).toBeEnabled();
   await expect(page.getByText('No run is active')).toBeVisible();
 
-  // The saved password is nowhere on disk in plain text. Close the app first: Windows locks the
+  // Work package 15: reports in all three formats, written to the project folder.
+  await nav.getByRole('link', { name: 'Reports', exact: true }).click();
+  const files = page.getByTestId('report-files').getByRole('listitem');
+  await page.getByRole('button', { name: 'Export HTML' }).click();
+  await expect(files).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await expect(files).toHaveCount(2, { timeout: 30_000 });
+  // A PDF is printed from a fresh HTML report, which is kept too.
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect(files).toHaveCount(4, { timeout: 60_000 });
+  const reports = (await rawInvoke('reports.list', { projectId: project.id })).data as {
+    format: string;
+    fileName: string;
+  }[];
+  expect(reports.map((r) => r.format).sort()).toEqual(['html', 'html', 'json', 'pdf']);
+  const onDisk = (name: string) => {
+    const hits: string[] = [];
+    const walk = (d: string) => {
+      for (const entry of readdirSync(d, { withFileTypes: true })) {
+        const full = join(d, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name === name) hits.push(full);
+      }
+    };
+    walk(join(userDataDir, 'projects'));
+    expect(hits).toHaveLength(1);
+    return readFileSync(hits[0] ?? '');
+  };
+  for (const report of reports) {
+    const content = onDisk(report.fileName);
+    if (report.format === 'pdf') expect(content.subarray(0, 5).toString()).toBe('%PDF-');
+    if (report.format === 'html') {
+      const html = content.toString();
+      expect(html).toContain('Script error on /products');
+      expect(html).toContain("default-src 'none'");
+      expect(html).not.toMatch(/<script/i);
+    }
+    if (report.format === 'json') {
+      const json = JSON.parse(content.toString()) as { run: { id: string }; findings: unknown[] };
+      expect(json.run.id).toBe(runId);
+      expect(json.findings).toHaveLength(findings.length);
+    }
+  }
+
+  // The saved password is nowhere on disk in plain text (reports included). Close the app first: Windows locks the
   // database file while it is open.
   await app.close();
   expect(filesContaining(userDataDir, PASSWORD)).toEqual([]);

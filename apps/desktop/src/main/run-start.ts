@@ -12,7 +12,7 @@ interface SecretsFor {
  * test login) and passes it to the core with the request. The values never reach the renderer, and
  * main lets go of them as soon as the core has them.
  */
-async function withRunSecrets<T>(
+export async function withRunSecrets<T>(
   core: ProviderCore,
   vault: Pick<SecretVault, 'reveal'>,
   environmentId: string,

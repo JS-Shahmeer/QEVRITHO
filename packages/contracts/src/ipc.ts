@@ -29,6 +29,7 @@ import {
   TargetScope,
   TestLoginSetInput,
 } from './project.js';
+import { ReportFormat, ReportRecord } from './report.js';
 import { RunControlAction, RunStartInput, RunState, TestRun } from './run.js';
 
 /**
@@ -231,6 +232,12 @@ export const IPC_CHANNELS = {
   'findings.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(Finding)),
   'findings.get': channel(z.object({ findingId: Id }), Finding),
   'findings.setStatus': channel(z.object({ findingId: Id, status: FindingStatus }), Finding),
+  /** Generates a report for a finished run and keeps it in the project's folder. */
+  'reports.export': channel(z.object({ runId: Id, format: ReportFormat }), ReportRecord),
+  /** A project's generated reports (optionally one run's), newest first. */
+  'reports.list': channel(z.object({ projectId: Id, runId: Id.optional() }), z.array(ReportRecord)),
+  /** Shows a report file in the system file manager. */
+  'reports.show': channel(z.object({ reportId: Id }), z.object({ shown: z.boolean() })),
 } as const;
 
 /** Most text evidence shown in the UI at once (bytes). */
