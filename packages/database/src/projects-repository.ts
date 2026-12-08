@@ -357,6 +357,21 @@ export class ProjectsRepository {
     }));
   }
 
+  /** The vault secrets of the first usable test login, for main to decrypt when a run starts. */
+  loginSecretsOf(
+    environmentId: string,
+  ): { usernameSecretId: string; passwordSecretId: string } | null {
+    const usable = this.listCredentials(environmentId).find((c) => c.usable);
+    if (usable === undefined) return null;
+    const row = this.db
+      .select()
+      .from(environmentCredentials)
+      .where(eq(environmentCredentials.id, usable.id))
+      .get();
+    if (row?.usernameSecretId == null || row.passwordSecretId == null) return null;
+    return { usernameSecretId: row.usernameSecretId, passwordSecretId: row.passwordSecretId };
+  }
+
   /**
    * Saves a test login that points at two vault secrets. A login with the same label in the same
    * environment is replaced; the secret ids it used are returned so the caller can revoke them.

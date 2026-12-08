@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startCore, type CoreHandlers } from './core.js';
 import { MIGRATIONS } from '@qevritho/database';
 
-const ULID = '01J00000000000000000000099';
 const openPorts: MessagePort[] = [];
 const silent = createLogger({
   name: 'test',
@@ -82,9 +81,9 @@ describe('core service', () => {
     });
   });
 
-  it('reports known-but-unimplemented channels as unavailable', async () => {
+  it('reports channels it does not serve (main-only ones) as unavailable', async () => {
     const { client } = setup();
-    await expect(client.request('findings.list', { projectId: ULID })).rejects.toMatchObject({
+    await expect(client.request('app.info', {})).rejects.toMatchObject({
       kind: 'unavailable',
     });
   });
@@ -236,10 +235,10 @@ describe('core project channels', () => {
       allowedOrigins: ['https://shop.example.com'],
       confirmAuthorized: true,
     });
-    // Past the gate; the run engine itself is work package 13.
+    // Past the gate; starting itself needs secrets only main can decrypt (`runs.begin`).
     await expect(client.request('runs.start', start)).rejects.toMatchObject({
-      kind: 'unavailable',
-      message: 'Not implemented yet (planned in work package 13).',
+      kind: 'validation',
+      message: 'Runs are started through the app window.',
     });
   });
 

@@ -1,7 +1,10 @@
 import {
+  canTransitionRun,
   EMPTY_RUN_USAGE,
+  isTerminalRunState,
   RunBudget,
   RunUsage,
+  type RunStateTransition,
   type Evidence,
   type EvidenceKind,
   type RedactionState,
@@ -11,9 +14,9 @@ import {
   type TestRun,
 } from '@qevritho/contracts';
 import { newId, QevError } from '@qevritho/shared';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
 import type { Db } from './database.js';
-import { environments, evidence, projects, testRuns } from './schema.js';
+import { environments, evidence, projects, runStateTransitions, testRuns } from './schema.js';
 
 type RunRow = typeof testRuns.$inferSelect;
 type EvidenceRow = typeof evidence.$inferSelect;
@@ -40,10 +43,17 @@ function toRun(row: RunRow): TestRun {
     budget: budget.success ? budget.data : RunBudget.parse({}),
     usage: usage.success ? usage.data : EMPTY_RUN_USAGE,
     ...(row.parentRunId === null ? {} : { parentRunId: row.parentRunId }),
+    ...errorOf(row.errorJson),
     createdAt: row.createdAt,
     ...(row.startedAt === null ? {} : { startedAt: row.startedAt }),
     ...(row.endedAt === null ? {} : { endedAt: row.endedAt }),
   };
+}
+
+function errorOf(json: string | null): { error?: string } {
+  if (json === null) return {};
+  const value = parseJson(json) as { message?: unknown };
+  return typeof value.message === 'string' ? { error: value.message } : {};
 }
 
 function toEvidence(row: EvidenceRow): Evidence {
@@ -70,6 +80,8 @@ export interface RunCreateInput {
   mode: RunMode;
   trigger: 'user' | 'schedule' | 'api';
   objective?: string;
+  /** Limits that differ from the defaults. */
+  budget?: Partial<RunBudget>;
 }
 
 export interface EvidenceRecordInput {
@@ -123,7 +135,7 @@ export class RunsRepository {
         state,
         trigger: input.trigger,
         objective: input.objective ?? null,
-        budgetJson: JSON.stringify(RunBudget.parse({})),
+        budgetJson: JSON.stringify(RunBudget.parse(input.budget ?? {})),
         usageJson: JSON.stringify(EMPTY_RUN_USAGE),
         createdAt: this.now(),
       })
@@ -143,6 +155,91 @@ export class RunsRepository {
       .all();
     if (row === undefined) throw new QevError('not_found', 'Run not found.');
     return toRun(row);
+  }
+
+  /**
+   * Moves a run to its next lifecycle state, refusing any move the lifecycle doesn't allow
+   * (AI_AGENT_ARCHITECTURE §3). Every move is recorded, so a crash shows where a run stopped.
+   */
+  transition(runId: string, to: RunState, reason?: string): TestRun {
+    return this.db.transaction((tx) => {
+      const row = tx.select().from(testRuns).where(eq(testRuns.id, runId)).get();
+      if (row === undefined) throw new QevError('not_found', 'Run not found.');
+      if (!canTransitionRun(row.state, to)) {
+        throw new QevError('conflict', `A run that is ${row.state} cannot become ${to}.`);
+      }
+      const at = this.now();
+      const [updated] = tx
+        .update(testRuns)
+        .set({
+          state: to,
+          ...(row.startedAt === null && to !== 'cancelled' ? { startedAt: at } : {}),
+          ...(isTerminalRunState(to) ? { endedAt: at } : {}),
+        })
+        .where(eq(testRuns.id, runId))
+        .returning()
+        .all();
+      tx.insert(runStateTransitions)
+        .values({
+          id: newId(at),
+          runId,
+          fromState: row.state,
+          toState: to,
+          reason: reason?.slice(0, 500) ?? null,
+          at,
+        })
+        .run();
+      if (updated === undefined) throw new QevError('not_found', 'Run not found.');
+      return toRun(updated);
+    });
+  }
+
+  /** Oldest first. */
+  transitions(runId: string): RunStateTransition[] {
+    return this.db
+      .select()
+      .from(runStateTransitions)
+      .where(eq(runStateTransitions.runId, runId))
+      .orderBy(asc(runStateTransitions.at), asc(runStateTransitions.id))
+      .all()
+      .map((t) => ({
+        ...(t.fromState === null ? {} : { from: t.fromState }),
+        to: t.toState,
+        ...(t.reason === null ? {} : { reason: t.reason }),
+        at: t.at,
+      }));
+  }
+
+  setUsage(runId: string, usage: RunUsage): void {
+    this.db
+      .update(testRuns)
+      .set({ usageJson: JSON.stringify(usage) })
+      .where(eq(testRuns.id, runId))
+      .run();
+  }
+
+  setOutcome(runId: string, outcome: RunOutcome, error?: string): void {
+    this.db
+      .update(testRuns)
+      .set({
+        outcome,
+        ...(error === undefined
+          ? {}
+          : { errorJson: JSON.stringify({ message: error.slice(0, 2000) }) }),
+      })
+      .where(eq(testRuns.id, runId))
+      .run();
+  }
+
+  /** Runs that were not finished, e.g. because QEVRITHO closed while they ran. */
+  unfinished(): TestRun[] {
+    return this.db
+      .select()
+      .from(testRuns)
+      .where(notInArray(testRuns.state, ['completed', 'failed', 'cancelled']))
+      .orderBy(asc(testRuns.createdAt))
+      .all()
+      .map(toRun);
   }
 
   /** Newest first. */

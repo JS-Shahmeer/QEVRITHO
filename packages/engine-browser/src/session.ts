@@ -59,6 +59,9 @@ export class BrowserSession implements EngineSession {
   #lastStatus: number | undefined;
   /** The last in-scope page, to return to after a blocked navigation. */
   #lastGoodUrl = 'about:blank';
+  /** Top-level navigations blocked so far; an action compares it before and after. */
+  #blockedNavigations = 0;
+  #blockedAtActionStart = 0;
   #shots = 0;
   #tracing = false;
   #screencast: CDPSession | undefined;
@@ -142,6 +145,7 @@ export class BrowserSession implements EngineSession {
       const decision = checkScope(request.url(), ctx.scope);
       if (!decision.allowed) {
         this.#collectors.add({ type: 'blocked', url: request.url(), message: decision.reason });
+        this.#blockedNavigations += 1;
         await route.abort('blockedbyclient');
         return;
       }
@@ -166,6 +170,7 @@ export class BrowserSession implements EngineSession {
         const hop = checkScope(next, ctx.scope);
         if (!hop.allowed) {
           this.#collectors.add({ type: 'blocked', url: next, message: hop.reason });
+          this.#blockedNavigations += 1;
           await route.abort('blockedbyclient');
           return;
         }
@@ -237,6 +242,7 @@ export class BrowserSession implements EngineSession {
   }
 
   async #run(action: EngineAction, r: ResultBuilder, signal: AbortSignal): Promise<EngineResult> {
+    this.#blockedAtActionStart = this.#blockedNavigations;
     const input = action.input;
     switch (action.capability) {
       case 'browser.navigate':
@@ -398,8 +404,18 @@ export class BrowserSession implements EngineSession {
     await this.#page
       .waitForLoadState('domcontentloaded', { timeout: 5_000 })
       .catch(() => undefined);
-    // A blocked navigation leaves Chromium's error page: go back to the last in-scope page.
-    if (this.#page.url().startsWith('chrome-error:')) {
+    // A blocked navigation leaves Chromium's error page: go back to the last in-scope page. Under
+    // load the error page can commit after the action returned, so a block counted during this
+    // action also waits for it.
+    if (this.#blockedNavigations > this.#blockedAtActionStart) {
+      await this.#page
+        .waitForURL((url) => url.protocol === 'chrome-error:', { timeout: 2_000 })
+        .catch(() => undefined);
+    }
+    if (
+      this.#page.url().startsWith('chrome-error:') ||
+      this.#blockedNavigations > this.#blockedAtActionStart
+    ) {
       await this.#returnToScope();
       return { url: this.#page.url(), blocked: true };
     }

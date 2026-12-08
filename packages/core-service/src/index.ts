@@ -12,3 +12,10 @@ export {
   SAMPLE_PROJECT_NAME,
   SAMPLE_SECRETS,
 } from './sample-evidence.js';
+export {
+  RunManager,
+  workerEngineFactory,
+  type RunEngine,
+  type RunEngineFactory,
+  type RunEngineRequest,
+} from './run-manager.js';

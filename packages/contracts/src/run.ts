@@ -130,6 +130,8 @@ export const TestRun = z.object({
   budget: RunBudget,
   usage: RunUsage,
   parentRunId: Id.optional(),
+  /** Why the run itself broke (outcome `error`), in plain words. */
+  error: z.string().max(2000).optional(),
   createdAt: Timestamp,
   startedAt: Timestamp.optional(),
   endedAt: Timestamp.optional(),

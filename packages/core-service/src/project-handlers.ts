@@ -99,13 +99,6 @@ export function createProjectHandlers(options: ProjectHandlerOptions): {
       record('credential.deleted', 'credential', credentialId);
       return Promise.resolve({ deleted: true as const });
     },
-
-    'runs.start': ({ projectId, environmentId }) => {
-      repo.requireRunnable(projectId, environmentId);
-      return Promise.reject(
-        new QevError('unavailable', 'Not implemented yet (planned in work package 13).'),
-      );
-    },
   };
 
   const internal: Pick<InternalHandlers, 'credentials.link'> = {

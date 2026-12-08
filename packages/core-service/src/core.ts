@@ -13,10 +13,17 @@ import type { CoreHandlers } from './handler-types.js';
 import { JobQueue } from './job-queue.js';
 import { createEvidenceHandlers, type EvidenceService } from './evidence-handlers.js';
 import { createProjectHandlers } from './project-handlers.js';
-import { createProviderHandlers, type LlmProviderFactory } from './provider-handlers.js';
+import {
+  createProviderHandlers,
+  defaultProviderFactory,
+  type LlmProviderFactory,
+} from './provider-handlers.js';
 import { seedSampleEvidence } from './sample-evidence.js';
 import { createSafetyHandlers, type SafetyService } from './safety-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
+import { createRunHandlers } from './run-handlers.js';
+import { RunManager, type RunEngineFactory } from './run-manager.js';
+import type { AgentLimits } from '@qevritho/agent';
 
 export type { CoreHandler, CoreHandlers } from './handler-types.js';
 
@@ -41,6 +48,10 @@ export interface CoreOptions {
   createProvider?: LlmProviderFactory;
   /** Development builds only: add a sample project whose run has evidence to look at. */
   seedSampleEvidence?: boolean;
+  /** The browser engine for runs. Default: the browser engine worker process. */
+  runEngine?: RunEngineFactory;
+  /** Smaller agent limits (tests). */
+  agentLimits?: Partial<AgentLimits>;
 }
 
 export const DATABASE_FILE_NAME = 'qevritho.db';
@@ -50,6 +61,7 @@ export interface CoreService {
   readonly database: DatabaseHandle;
   readonly evidence: EvidenceService;
   readonly safety: SafetyService;
+  readonly runs: RunManager;
   /** Send an event to main; main forwards only topics in `IPC_EVENTS` to the UI. */
   emit(topic: string, payload: unknown): void;
   shutdown(): Promise<void>;
@@ -105,8 +117,24 @@ export function startCore(options: CoreOptions): CoreService {
       server.emit(topic, payload);
     },
   });
+  const runs = new RunManager({
+    db: database.db,
+    now,
+    logger,
+    dataDir: options.dataDir,
+    emit: (topic, payload) => {
+      server.emit(topic, payload);
+    },
+    evidence: evidence.service,
+    safety: safety.service,
+    createProvider: options.createProvider ?? defaultProviderFactory,
+    ...(options.runEngine === undefined ? {} : { engine: options.runEngine }),
+    ...(options.agentLimits === undefined ? {} : { limits: options.agentLimits }),
+  });
+  const runHandlers = createRunHandlers({ db: database.db, now, manager: runs });
   const internal = {
     ...createVaultHandlers(database.db, now),
+    ...runHandlers.internal,
     ...projects.internal,
     ...providers.internal,
     ...evidence.internal,
@@ -127,6 +155,7 @@ export function startCore(options: CoreOptions): CoreService {
     ...providers.handlers,
     ...evidence.handlers,
     ...safety.handlers,
+    ...runHandlers.handlers,
     ...options.handlers,
   };
 
@@ -167,6 +196,7 @@ export function startCore(options: CoreOptions): CoreService {
   const shutdown = (): Promise<void> => {
     stopping ??= (async () => {
       logger.info('core: shutting down');
+      await runs.shutdown();
       await queue.shutdown({ graceMs: shutdownGraceMs });
       server.dispose();
       database.close();
@@ -183,6 +213,9 @@ export function startCore(options: CoreOptions): CoreService {
       void shutdown();
     },
   });
+
+  // Runs the app was closed during are paused (or cancelled if they never started).
+  runs.recover();
 
   if (options.seedSampleEvidence === true && options.dataDir !== undefined) {
     seedSampleEvidence({
@@ -202,6 +235,7 @@ export function startCore(options: CoreOptions): CoreService {
     database,
     evidence: evidence.service,
     safety: safety.service,
+    runs,
     emit: (topic, payload) => {
       server.emit(topic, payload);
     },
