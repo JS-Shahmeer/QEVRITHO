@@ -3,6 +3,7 @@ import { Id } from './common.js';
 import { CredentialSummary } from './project.js';
 import { ProviderHealth, ProviderKind } from './ai.js';
 import { EvidenceKind } from './finding.js';
+import { ReportFormat, ReportRecord } from './report.js';
 import { RunStartInput, TestRun } from './run.js';
 import { SecretKind, SecretRef, SecretScope, SecretSetInput, SecretSummary } from './ipc.js';
 
@@ -105,6 +106,40 @@ export const CORE_CHANNELS = {
   'runs.resume': {
     req: z.object({ runId: Id, secrets: RunSecrets }).strict(),
     res: TestRun,
+  },
+  /**
+   * Builds a run report from the database. `knownSecrets` are this environment's test login and the
+   * AI key, which main decrypted for this call only: they are masked wherever they appear, and the
+   * core refuses to write a report that still contains one.
+   */
+  'reports.create': {
+    req: z
+      .object({
+        runId: Id,
+        format: z.enum(['html', 'json']),
+        appVersion: z.string().max(50),
+        knownSecrets: z.array(z.string().min(1).max(4096)).max(16),
+      })
+      .strict(),
+    res: ReportRecord,
+  },
+  /** Stores the PDF main printed from an HTML report of the same run. */
+  'reports.savePdf': {
+    req: z
+      .object({
+        runId: Id,
+        base64: z
+          .string()
+          .min(1)
+          .max(200 * 1024 * 1024),
+      })
+      .strict(),
+    res: ReportRecord,
+  },
+  /** Where a report file is on disk; the core checks it is inside the project's reports folder. */
+  'reports.locate': {
+    req: z.object({ reportId: Id }).strict(),
+    res: z.object({ path: z.string().min(1), format: ReportFormat }),
   },
 } as const;
 

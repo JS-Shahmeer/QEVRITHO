@@ -1,6 +1,6 @@
 # QEVRITHO — Project Status
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Current phase
 
@@ -21,8 +21,9 @@ Last updated: 2026-12-08
 | 11. Evidence store | **Done** (PR #11, merged 2026-12-04) |
 | 12. Safety | **Done** (PR #12, merged 2026-12-04) |
 | 13. Agent orchestrator | **Done** (PR #13, merged 2026-12-08) |
-| 14. Live agent UI & history | **In review** |
-| 15–18 | Not started |
+| 14. Live agent UI & history | **Done** (PR #14, merged 2026-12-08) |
+| 15. Reporting | **In review** |
+| 16–18 | Not started |
 
 ## Completed
 
@@ -47,6 +48,7 @@ Last updated: 2026-12-08
 | `packages/evidence` | Content-addressed evidence store under each project's folder: ingest from an engine's run folder (refuses paths outside it and symbolic links), HAR files stored without cookies or credential headers, text evidence redacted, traces kept but marked never-exportable, identical files stored once, lookup that refuses any stored path outside the project's evidence folder, and a retention stub (classes and what a policy would remove; nothing is deleted automatically yet); 19 tests |
 | Evidence (work package 11) | A project page lists its runs; a run page shows its screenshots and lets you open its logs and network recording, with a badge where secrets were removed. Images load through `qev-evidence://evidence/<id>`: main accepts only that exact shape, the core finds the file by id in the database, and main checks the path again before serving it. Text is read over IPC, 256 KB at most. Development builds can create a sample run (`QEV_SAMPLE_EVIDENCE=1`) whose evidence went through the real ingest; end-to-end tests use it to prove traversal attempts fail and no planted secret reaches the disk |
 | Live agent UI and history (work package 14) | The run page is the live view: a progress stepper (start, explore, plan, test, check again, report, done), the browser picture while the agent works, its current action, budget meters (AI cost, calls, tokens, pages, actions against the run's limits), the test plan with each scenario's result and steps, the run's findings, the full timeline, approvals and evidence. It updates from live core events. The AI Agent screen starts a run for any project and lists active runs; Test Runs lists every run with project, outcome, finding count and cost; the Dashboard shows the latest five. The Findings screen filters a project's findings by status, and each finding opens with its description, reproduction steps, expected and actual result, how it was checked, links to the runs that saw it and its evidence, and a status the user can change. New channels: `runs.recent`, `runs.timeline`, `runs.plan`, `runs.results`, `findings.get`. End-to-end test: a run against the local shop is reopened from Test Runs with the same findings, a finding is triaged, and the Findings screen lists it |
+| `packages/reporting` (work package 15) | Run reports built only from the database and evidence store: summary with a one-line verdict, scope and authorization, findings with reproduction steps, expected/actual, how each was checked and the screenshots behind it, coverage (pages explored; every planned scenario with its result, including not run, blocked, skipped and unsupported, and the failing steps), actions the safety rules stopped, limitations (budget reached, stopped early, no AI used, AI-only findings, excluded paths) and an evidence inventory. Exports: JSON (the versioned `RunReport` model), HTML (one self-contained page: escaped values, embedded screenshots, a CSP that allows no scripts or network, so it opens offline) and PDF (printed by main from that page in a hidden window with JavaScript off and every request except the file refused). Main passes the environment's test password and the AI key for each export so the core masks them, and the core refuses to write a report that still contains one. Exported from a finished run's page or the Reports screen; files go to `<project>/reports/<runId>/`. Tests: 6 unit (escaping, offline page, limitations, secrets), core real-browser test, main export test, e2e exporting all three formats with a planted password scan |
 | `packages/engine-browser` | Playwright browser engine driving Edge, then Chrome, then a Chromium QEVRITHO downloads on demand. 12 capabilities (navigate, page model with element refs, screenshot, click, hover, press, fill with secret references, select, check, expect, screencast, trace). Every request is checked against the scope, including each hop of a redirect chain before it is followed; out-of-scope links and redirects are blocked and the page returns to the last in-scope URL. Collects console errors, page errors, failed requests, HTTP errors, dialogs and popups. Secret values are masked in page models. Element refs from pages after a navigation (`f3e12`) are accepted; work package 12 found and fixed that only first-page refs were. Screenshots and traces stay in the run folder; 14 tests against a real browser and a local fixture shop, including a cancel that leaves zero orphan processes |
 | `packages/safety` | Rules every proposed action passes: risk classifier (what the engine call does, words on the element and its dialog in 16 languages, where a link, form or request goes, HTTP method, Shopify and WooCommerce rules; the AI never classifies its own actions), environment policy (production: only safe actions run without asking, sending and deleting are blocked unless switched on, payments always blocked; other environments ask before anything destructive), a gate that checks budget, then scope, then risk, and a budget meter for every run limit including wall-clock; 64 tests, plus a real-browser test on the fixture shop's checkout page where placing the order and deleting the account are blocked and nothing is sent |
 | Safety (work package 12) | Each authorized environment shows what runs, what asks first and what is blocked, and a "Safety settings" dialog changes its switches (audited). Approval requests are stored, sent to the app as they are raised, and shown on the run page with the reasons and Approve and Reject; a request can be answered once. The development sample has a run waiting on "Remove from cart", raised by the real gate |
@@ -77,7 +79,8 @@ None.
 - A role that has its own model can be switched to another model but not back to "same as default" yet; that control arrives with the agent work (work package 11).
 - The live run screen updates from the core's events (state, actions, findings) and polls every 5 seconds as a fallback. The timeline is reloaded whole on each new action; a run with thousands of actions would want incremental loading (`runs.timeline` already accepts `afterSeq`).
 - The browser picture is a 2-frames-per-second screencast shown only while a run is active; it is not recorded, so a finished run shows its screenshots instead.
-- The Findings screen lists one project at a time. Reports (HTML, PDF, JSON) are work package 15.
+- The Findings screen lists one project at a time.
+- Reports are files in the project folder, found with "Show in folder"; there is no Save As dialog yet. A PDF export also keeps the HTML report it was printed from. Report kinds other than the run report (executive, technical, security, performance) and CSV are later work.
 - The Milestone 1 accuracy target (at least 70% of seeded bugs found on the fixture site) is measured by the eval harness in work package 16. The integration tests check two seeded bugs only.
 - Replay mode (running saved scenarios without the AI) answers "not implemented yet".
 - Only one test login per environment is used (the first usable one), as `{{secret:login.username}}` and `{{secret:login.password}}`.
@@ -103,4 +106,4 @@ See [DECISIONS.md](DECISIONS.md). Highlights: vertical-slice-first roadmap; four
 
 ## Next recommended task
 
-Work package 15: reports (HTML, PDF and JSON for a finished run). The Milestone 1 acceptance run still needs a real website you own or may test; until then the fixture shop is used.
+Work package 16: fixture sites and eval harness (seeded-bug shop, prompt-injection site, `pnpm eval` scorecard). The Milestone 1 acceptance run still needs a real website you own or may test; until then the fixture shop is used.

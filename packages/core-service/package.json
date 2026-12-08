@@ -25,6 +25,7 @@
     "@qevritho/engine-browser": "workspace:*",
     "@qevritho/engine-sdk": "workspace:*",
     "@qevritho/evidence": "workspace:*",
+    "@qevritho/reporting": "workspace:*",
     "@qevritho/safety": "workspace:*",
     "@qevritho/shared": "workspace:*",
     "zod": "4.6.7"

@@ -8,7 +8,7 @@ import {
 } from '@qevritho/contracts';
 import { AgentRepository, FindingsRepository, RunsRepository } from '@qevritho/database';
 import { createLogger, createRpcClient, type MessageEndpoint } from '@qevritho/shared';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -335,6 +335,44 @@ describe('agent runs in the core (real browser)', () => {
         const one = await request<Finding>('findings.get', { findingId: first.id });
         expect(one.id).toBe(first.id);
       }
+
+      // Reports (work package 15): built from the database, written to the project folder, and
+      // free of the secrets main passes for redaction.
+      const apiKey = 'sk-ant-test-key-1234567890';
+      const html = await request<{ id: string; format: string; fileName: string }>(
+        'reports.create',
+        { runId: run.id, format: 'html', appVersion: 't', knownSecrets: [apiKey] },
+      );
+      expect(html.format).toBe('html');
+      const located = await request<{ path: string }>('reports.locate', { reportId: html.id });
+      const page = readFileSync(located.path, 'utf8');
+      expect(page).toContain('Script error on /products');
+      expect(page).toContain('data:image/png;base64,');
+      expect(page).not.toContain(apiKey);
+      expect(page).not.toMatch(/<script/i);
+      const json = await request<{ id: string }>('reports.create', {
+        runId: run.id,
+        format: 'json',
+        appVersion: 't',
+        knownSecrets: [apiKey],
+      });
+      const exported = JSON.parse(
+        readFileSync(
+          (await request<{ path: string }>('reports.locate', { reportId: json.id })).path,
+          'utf8',
+        ),
+      ) as { findings: unknown[]; run: { id: string } };
+      expect(exported.run.id).toBe(run.id);
+      expect(exported.findings).toHaveLength(findings.length);
+      await expect(
+        request('reports.savePdf', {
+          runId: run.id,
+          base64: Buffer.from('nope').toString('base64'),
+        }),
+      ).rejects.toThrow(/not a PDF/);
+      expect(await request<unknown[]>('reports.list', { projectId: ids.projectId })).toHaveLength(
+        2,
+      );
     },
     RUN_TIMEOUT,
   );

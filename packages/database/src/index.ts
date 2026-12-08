@@ -9,3 +9,4 @@ export * from './approvals-repository.js';
 export * from './findings-repository.js';
 export * from './providers-repository.js';
 export * from './runs-repository.js';
+export * from './reports-repository.js';

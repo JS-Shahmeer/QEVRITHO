@@ -21,6 +21,7 @@ import {
 import { seedSampleEvidence } from './sample-evidence.js';
 import { createSafetyHandlers, type SafetyService } from './safety-handlers.js';
 import { createVaultHandlers } from './vault-handlers.js';
+import { createReportHandlers } from './report-handlers.js';
 import { createRunHandlers } from './run-handlers.js';
 import { RunManager, type RunEngineFactory } from './run-manager.js';
 import type { AgentLimits } from '@qevritho/agent';
@@ -132,7 +133,14 @@ export function startCore(options: CoreOptions): CoreService {
     ...(options.agentLimits === undefined ? {} : { limits: options.agentLimits }),
   });
   const runHandlers = createRunHandlers({ db: database.db, now, manager: runs });
+  const reports = createReportHandlers({
+    db: database.db,
+    now,
+    logger,
+    dataDir: options.dataDir,
+  });
   const internal = {
+    ...reports.internal,
     ...createVaultHandlers(database.db, now),
     ...runHandlers.internal,
     ...projects.internal,
@@ -156,6 +164,7 @@ export function startCore(options: CoreOptions): CoreService {
     ...evidence.handlers,
     ...safety.handlers,
     ...runHandlers.handlers,
+    ...reports.handlers,
     ...options.handlers,
   };
 

@@ -1,0 +1,24 @@
+{
+  "name": "@qevritho/reporting",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Run reports built only from stored data: a redacted JSON model and a self-contained offline HTML page",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@qevritho/contracts": "workspace:*",
+    "@qevritho/shared": "workspace:*"
+  }
+}

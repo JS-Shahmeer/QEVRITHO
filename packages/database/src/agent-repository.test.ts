@@ -4,6 +4,7 @@ import { AgentRepository } from './agent-repository.js';
 import { openDatabase, type DatabaseHandle } from './database.js';
 import { FindingsRepository } from './findings-repository.js';
 import { ProjectsRepository } from './projects-repository.js';
+import { ReportsRepository } from './reports-repository.js';
 import { RunsRepository } from './runs-repository.js';
 
 const handles: DatabaseHandle[] = [];
@@ -44,6 +45,8 @@ function setup() {
       })),
     );
   return {
+    handle,
+    now,
     project,
     environment,
     run,
@@ -283,5 +286,32 @@ describe('RunsRepository.recent', () => {
     expect(recent[0]).toMatchObject({ projectName: 'Shop', findingCount: 0, mode: 'guided' });
     expect(recent[1]).toMatchObject({ projectName: 'Shop', findingCount: 1 });
     expect(runs.recent(1)).toHaveLength(1);
+  });
+});
+
+describe('ReportsRepository', () => {
+  it('records report files per run and finds them with the project folder', () => {
+    const { handle, now, project, run } = setup();
+    const reports = new ReportsRepository(handle.db, now);
+    const id = reports.newId();
+    const html = reports.record({
+      id,
+      projectId: project.id,
+      runId: run.id,
+      format: 'html',
+      path: `reports/${run.id}/${id}.html`,
+    });
+    expect(html).toMatchObject({ id, format: 'html', fileName: `${id}.html`, runId: run.id });
+    const pdf = reports.record({
+      id: reports.newId(),
+      projectId: project.id,
+      runId: run.id,
+      format: 'pdf',
+      path: `reports/${run.id}/x.pdf`,
+    });
+    expect(reports.list(project.id).map((r) => r.id)).toEqual([pdf.id, html.id]);
+    expect(reports.list(project.id, run.id)).toHaveLength(2);
+    expect(reports.locate(id)).toMatchObject({ path: `reports/${run.id}/${id}.html` });
+    expect(() => reports.locate('01J00000000000000000000000')).toThrow(/not found/i);
   });
 });

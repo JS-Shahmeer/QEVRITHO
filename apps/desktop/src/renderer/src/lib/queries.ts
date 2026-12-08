@@ -248,3 +248,25 @@ export function useDecideApproval(runId: string) {
     },
   });
 }
+
+export function useReports(projectId: string | undefined, runId?: string) {
+  return useQuery({
+    queryKey: ['reports.list', projectId, runId],
+    queryFn: () =>
+      invoke('reports.list', {
+        projectId: projectId ?? '',
+        ...(runId === undefined ? {} : { runId }),
+      }),
+    enabled: projectId !== undefined,
+  });
+}
+
+export function useExportReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: IpcRequest<'reports.export'>) => invoke('reports.export', payload),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ['reports.list'] });
+    },
+  });
+}
